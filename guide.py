@@ -2,15 +2,16 @@
 from datetime import datetime
 import json,re,subprocess,tempfile
 from pathlib import Path
+from settings import ui
 from PIL import ImageOps
 
 STEPS=[
-    ('notifications','Show notifications','Open your recent EVE notifications.'),
-    ('before','Show starting standings','Open your standings history.'),
-    ('offer','Show the mission offer','Show the agent name, system, full mission title, and rewards.'),
-    ('flight','Complete the mission','Click Done after you turn in the mission.'),
-    ('after','Show final standings','Reopen your standings history after turn-in.'),
-    ('finish','Click Stop','')]
+    ('notifications',ui('Show notifications', 'Покажите окно нотификаций'),ui('Open your recent EVE notifications.', 'Откройте последние уведомления EVE.')),
+    ('before',ui('Show starting standings', 'Покажите стендинг до миссии'),ui('Open your standings history.', 'Откройте историю отношений.')),
+    ('offer',ui('Show the mission offer', 'Покажите задание'),ui('Show the agent name, system, full mission title, and rewards.', 'Покажите имя агента, систему, заголовок миссии и награды.')),
+    ('flight',ui('Complete the mission', 'Пройдите миссию'),ui('Click Done after you turn in the mission.', 'После сдачи нажмите «Сдано».')),
+    ('after',ui('Show final standings', 'Покажите итоговый стендинг'),ui('Reopen your standings history after turn-in.', 'Откройте историю после сдачи.')),
+    ('finish',ui('Click Stop', 'Нажмите «Стоп»'),'')]
 def evidence(words):
     text=' '.join(b['text'] for b in words)
     flags=set()

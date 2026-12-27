@@ -1,4 +1,5 @@
 from pathlib import Path
+from settings import ui
 from datetime import datetime,timezone
 import sys,re,json,html,bisect
 from client_source import label
@@ -55,8 +56,8 @@ def active_tab(stamp):
     return next((v for v in spans if v['start']<=int(stamp)<=v['end'] and v['frames']>=2 and v['tab']),None)
 for span in spans:
     if span['tab'] and span['frames']>=2:
-        add(span['start']/1000,'Overview','view','Active tab · '+span['tab'],tab=span['tab'],segment=span['id'])
-    else:add(span['start']/1000,'Overview','gap','Overview is hidden or the active tab is changing')
+        add(span['start']/1000,'Overview','view',ui('Active tab · ', 'Видимая вкладка ')+span['tab'],tab=span['tab'],segment=span['id'])
+    else:add(span['start']/1000,'Overview','gap',ui('Overview is hidden or the active tab is changing', 'Панель скрыта или вкладка меняется'))
 last_goal=None
 index=d/'panels-index.json'
 panel_dir=json.loads(index.read_text(encoding='utf8'))['folder'] if index.exists() else 'panels'
@@ -96,11 +97,11 @@ if spans:
         for (t,n),(t2,n2) in zip(interval,interval[1:]):
             if n!=n2 or t2-t>1300 or n==previous:continue
             add(t/1000,'Overview','baseline' if previous is None else 'icons',
-                f"{span['tab']} · visible red icons · {n}",count=n,tab=span['tab'],segment=span['id'])
+                ui(f"{span['tab']} · visible red icons · {n}", f"{span['tab']} · видно красных значков {n}"),count=n,tab=span['tab'],segment=span['id'])
             previous=n
 elif (d/'changes.json').exists():
     for item in json.loads((d/'changes.json').read_text()):
-        add(item['stamp']/1000,'Overview','icons','Visible red icons · '+str(item['count']),count=item['count'])
+        add(item['stamp']/1000,'Overview','icons',ui('Visible red icons · ', 'Видно красных значков: ')+str(item['count']),count=item['count'])
 events.sort(key=lambda e:e['time'])
 (d/'events.json').write_text(json.dumps(events,ensure_ascii=False,indent=1),encoding='utf8')
 page="""<!doctype html><html lang="en"><meta charset=utf-8><title>Eden • Mission report</title>
@@ -117,9 +118,9 @@ for e in events:
     if 'frame' in e:tm=f'<a target="_blank" href="{e["frame"]}">{tm}</a>'
     page+=f'<tr data-source="{e["source"]}"><td>{tm}</td><td>{e["source"]}</td><td>{html.escape(e["kind"])}</td><td>{txt}</td></tr>'
 page+="""</table><script>function filterRows(){for(let r of document.querySelectorAll('tr'))r.hidden=!document.getElementById(r.dataset.source).checked||!r.textContent.toLowerCase().includes(document.getElementById('q').value.toLowerCase())}filterRows()</script>"""
-page=page.replace('Eden • Mission report',client_label+' • Mission report').replace('<h1>', '<div>'+client_label+'</div><h1>')
-(d/'report.html').write_text(page,encoding='utf8')
-
+if ui(False,True):
+    page=page.replace('lang="en"','lang="ru"').replace('Search events','Поиск по событиям').replace('Objectives (OCR)','Цели (OCR)')
+page=page.replace('Eden • Mission report',client_label+ui(' • Mission report', ' • Разбор миссии')).replace('<h1>', '<div>'+client_label+'</div><h1>')
 if frames:
     player="""<!doctype html><html lang="en"><meta charset=utf-8><title>Mission Recorder • Playback</title>
 <style>body{background:#0d141e;color:#eef;font:16px Segoe UI;margin:0}img{width:100%;height:calc(100vh - 106px);object-fit:contain;display:block}input{width:96%;margin:12px 2%}button,select{background:#21435a;color:white;border:0;padding:8px 18px;font:inherit;margin:0 6px}#time{margin-left:2vw}a{color:#86e2dd}</style><img id="shot" alt="Frame"><input type=range id="seek" min="0" value="0">
@@ -130,8 +131,13 @@ function show(i){clearTimeout(timer);i=Math.max(0,Math.min(frames.length-1,i));b
 if(i===frames.length-1)running=false;by('play').textContent=running?'Pause':'Play';if(running)timer=setTimeout(()=>show(i+1),Math.min(1500,frames[i+1]-frames[i])/Number(by('speed').value))}
 bar.oninput=()=>show(+bar.value);by('prev').onclick=()=>show(+bar.value-1);by('next').onclick=()=>show(+bar.value+1);
 by('play').onclick=()=>{running=!running;show(+bar.value===frames.length-1?0:+bar.value)};show(Math.max(0,frames.indexOf(Number(location.hash.slice(1)))))</script>"""
-    player=player.replace('Mission Recorder • Playback',client_label+' • Playback').replace('<span id="time">','<strong>'+client_label+'</strong> <span id="time">')
+    if ui(False,True):
+        player=(player.replace('lang="en"', 'lang="ru"').replace('alt="Frame"', 'alt="Кадр"')
+                .replace('>Play<','>Пуск<').replace("'Pause':'Play'", "'Пауза':'Пуск'")
+                .replace('>Timeline<','>Хронология<').replace("'en-GB'", "'ru'"))
+    player=player.replace('Mission Recorder • Playback',client_label+ui(' • Playback', ' • Просмотр')).replace('<span id="time">','<strong>'+client_label+'</strong> <span id="time">')
     (d/'play.html').write_text(player.replace('FRAMES',json.dumps(frames)),encoding='utf8')
-    page=page.replace('<h1>Mission timeline</h1>','<h1>Mission timeline</h1><a href="play.html">Watch recording</a>')
+    page=page.replace('<h1>Mission timeline</h1>',ui('<h1>Mission timeline</h1><a href="play.html">Watch recording</a>', '<h1>Хронология миссии</h1><a href="play.html">Просмотреть запись</a>'))
     page=re.sub(r'href="frames/(\d+).jpg"',r'href="play.html#\1"',page)
-    (d/'report.html').write_text(page,encoding='utf8')
+page=page.replace('<h1>Mission timeline</h1>',ui('<h1>Mission timeline</h1>','<h1>Хронология миссии</h1>'))
+(d/'report.html').write_text(page,encoding='utf8')

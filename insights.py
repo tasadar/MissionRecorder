@@ -5,6 +5,7 @@ from datetime import datetime,timezone
 import statistics,re,html
 from collections import Counter,defaultdict
 from pathlib import Path
+from settings import ui
 from PIL import Image
 import numpy as np
 
@@ -243,7 +244,10 @@ def compare(d,events,observations,waves_,m):
         conditions={k:v for k,v in m.items() if k.startswith('career') and k!='career'},
         optional=[i+1 for i,w in enumerate(m.get('waves',[])) if all(g.get('required') is False for g in w['groups'])])
 def main(d,identity,reason=None):
-    from mission_match import definition
+    from mission_match import definition, identity as manual_identity
+    if isinstance(identity,int):
+        identity=manual_identity(identity) if identity else None
+    reason=reason or ui('No mission selected.', 'Задание не выбрано.')
     mission=identity["missionId"] if identity else None
     definition_row,status=definition(identity)
     ev=read(d/'events.json')
@@ -296,50 +300,50 @@ def main(d,identity,reason=None):
         t=e['time'][11:19]
         return f"[{t}](play.html#{Path(e['frame']).stem})" if 'frame' in e else t
     lines=[f'# {d.name} · {label(d)} · Mission Recorder','',
-        '[Timeline](report.html) · [Recording](play.html) · [Summary](summary.json) · [Movement](movement.json) · [Combat](combat.json)','',
-        '## Career mission','',identity['label'] if identity else 'Review needed. '+reason,'',
-        '## Observations','',f"Recorded {summary['measured']['frames']} frames. Overview headers matched in {layout['matched']} of {layout['sampled']} samples. HUD speed readings · {len(speed)}.",
-        'Input files · '+', '.join(k for k,v in summary['inputs'].items() if v),
-        '','### Objectives and gates','']
+        ui('[Timeline](report.html) · [Recording](play.html) · [Summary](summary.json) · [Movement](movement.json) · [Combat](combat.json)', '[Хронология](report.html) · [Запись](play.html) · [Сводка](summary.json) · [Движение](movement.json) · [Бой](combat.json)'),'',
+        ui('## Career mission', '## Карьерное задание'),'',identity['label'] if identity else ui('Review needed. ', 'Нужна сверка. ')+reason,'',
+        ui('## Observations', '## Наблюдения'),'',ui(f"Recorded {summary['measured']['frames']} frames. Overview headers matched in {layout['matched']} of {layout['sampled']} samples. HUD speed readings · {len(speed)}.", f"Кадров {summary['measured']['frames']}. Подтверждений заголовков Overview {layout['matched']}/{layout['sampled']}. Скоростей по HUD {len(speed)}."),
+        ui('Input files · ', 'Входные файлы — ')+', '.join(k for k,v in summary['inputs'].items() if v),
+        '',ui('### Objectives and gates', '### Цели и ворота'),'']
     for e in ev:
         if e in gates or e['kind'] in ('objective','view','gap'):lines.append(f"- {link(e)} {e['text']}")
-    lines+=['','### Standings and rewards','',f"Found {len(money['bounty'])} bounty entries totaling {money['bountyISK']} ISK. Verify payouts separately from the agent offer."]
-    if not trans['history']:lines.append('No readable standings entries for the recording date.')
-    for e in money['credits']:lines.append(f"- {link(e)} Credit notification · +{e['isk']} ISK. Verify the reason for the credit.")
+    lines+=['',ui('### Standings and rewards', '### Стендинг и награды'),'',ui(f"Found {len(money['bounty'])} bounty entries totaling {money['bountyISK']} ISK. Verify payouts separately from the agent offer.", f"Записей bounty {len(money['bounty'])}, сумма {money['bountyISK']} ISK. Предложения агента не доказывают получение наград.")]
+    if not trans['history']:lines.append(ui('No readable standings entries for the recording date.', 'Нет читаемых строк истории за дату записи.'))
+    for e in money['credits']:lines.append(ui(f"- {link(e)} Credit notification · +{e['isk']} ISK. Verify the reason for the credit.", f"- {link(e)} Уведомление Credit +{e['isk']} ISK, причина требует сверки."))
     for change in trans['displayChanges']:
         lines.append(f"- {change['entity']} {change['before']} → {change['after']} ({link(change['first'])}, {link(change['last'])})")
-    lines.append('The history includes earlier transactions on the same UTC date. Each link points to the frame where the history was visible.')
+    lines.append(ui('The history includes earlier transactions on the same UTC date. Each link points to the frame where the history was visible.', 'Строки истории за дату записи по UTC, включая прежние операции. Время ссылки — просмотр истории.'))
     for e in trans['history']:lines.append(f"- {link(e)} {e['entity']} {e['change']} · {e['reason']}")
     for e in sorted(money['offerEvidence'],key=lambda e:(-len(e['iskInReadingOrder']),-len(e['items'])))[:1]:
         labels=[]
         for item in e['items']:
-            hint=f" (catalog match for “{item['ocrName']}”)" if 'ocrName' in item else ''
+            hint=ui(f" (catalog match for “{item['ocrName']}”)", f" (по каталогу, на экране «{item['ocrName']}»)") if 'ocrName' in item else ''
             labels.append(f"{item['qty']} × {item['name']}{hint}")
         amounts=[f"{isk:,} ISK".replace(',',' ') for isk in e['iskInReadingOrder']]
-        lines.append(f"- {link(e)} Agent offer · "+' · '.join(labels+amounts))
-    lines+=['','## Combat and tracking','']
-    for dr,label in [('to','Damage dealt ·'),('from','Damage received ·')]:
+        lines.append(ui(f"- {link(e)} Agent offer · ", f"- {link(e)} В предложении · ")+' · '.join(labels+amounts))
+    lines+=['',ui('## Combat and tracking', '## Расчёты'),'']
+    for dr,label in [('to',ui('Damage dealt ·', 'Нанесено')),('from',ui('Damage received ·', 'Получено'))]:
         v=c[dr]
-        lines.append(f"- {label} {v['damage']}, {v['hits']} hits ({v['zeroHits']} for zero damage), {v['misses']} misses.")
+        lines.append(ui(f"- {label} {v['damage']}, {v['hits']} hits ({v['zeroHits']} for zero damage), {v['misses']} misses.", f"- {label} {v['damage']}, попаданий {v['hits']} (из них с нулевым уроном {v['zeroHits']}), промахов {v['misses']}."))
     for key,hp in c['repairs']['totals'].items():
-        kind={'to_armor':'Armor repaired on target','from_armor':'Armor repaired on your ship',
-              'to_shield':'Shield restored to target','from_shield':'Shield restored to your ship'}[key]
+        kind={'to_armor':ui('Armor repaired on target', 'Восстановлено брони цели'),'from_armor':ui('Armor repaired on your ship', 'Получен ремонт брони'),
+              'to_shield':ui('Shield restored to target', 'Восстановлено щита цели'),'from_shield':ui('Shield restored to your ship', 'Получено щита')}[key]
         lines.append(f"- {kind} · {hp} HP")
     for e in c['repairs']['events']:
         lines.append(f"- {link(e)} {e['text']}")
-    lines+=[f"- Unparsed combat entries · {len(c['unparsed'])}.",'Visible icons by tab. NPCs may still be present when the count is zero.', *[f"- {link(e)} {e['text']}" for e in changes],
-        f"- Increases in target count · {[i['added'] for i in w]}.",'','## Mission catalog comparison','']
+    lines+=[ui(f"- Unparsed combat entries · {len(c['unparsed'])}.", f"- Неразобранных боевых строк {len(c['unparsed'])}."),ui('Visible icons by tab. NPCs may still be present when the count is zero.', 'Видимые значки отдельно по вкладкам (нулевое значение не доказывает отсутствие NPC).'), *[f"- {link(e)} {e['text']}" for e in changes],
+        ui(f"- Increases in target count · {[i['added'] for i in w]}.", f"- Прирост счётчика целей {[i['added'] for i in w]}."),'',ui('## Mission catalog comparison', '## Сравнение с установленной сборкой'),'']
     for k in ('missionId','waves','types','peakGroup','gates','optional','conditions'):
         if k in cmp:lines.append(f'- {k} — {cmp[k]}')
-    if not definition_row:lines.append(status if mission else 'Select a mission to compare this recording.')
-    lines+=['','## Limitations and hypotheses','',
-        'Standings timestamps show when you viewed the history. Check the original frames for identical entries that may have merged.',
-        'Distances are relative to the moving pilot. Spawn coordinates are unknown. Identical NPCs can be hard to track individually. A higher icon count may reflect a change in visibility.',
-        f'The summary.json file lists {len(hypotheses)} possible triggers based on timing alone. Verify each one independently.']
+    if not definition_row:lines.append(status if mission else ui('Select a mission to compare this recording.', 'Выберите задание для сравнения.'))
+    lines+=['',ui('## Limitations and hypotheses', '## Ограничения и гипотезы'),'',
+        ui('Standings timestamps show when you viewed the history. Check the original frames for identical entries that may have merged.', 'Время у истории стендинга соответствует кадру просмотра. Одинаковые строки могли объединиться. Требуется проверка по исходным кадрам.'),
+        ui('Distances are relative to the moving pilot. Spawn coordinates are unknown. Identical NPCs can be hard to track individually. A higher icon count may reflect a change in visibility.', 'Расстояния отсчитаны от движущегося пилота. Координаты спавна неизвестны. Треки одинаковых NPC неоднозначны. Рост числа значков может быть изменением видимости.'),
+        ui(f'The summary.json file lists {len(hypotheses)} possible triggers based on timing alone. Verify each one independently.', f'В summary.json отмечено временных совпадений для проверки триггеров — {len(hypotheses)}. Причинность не установлена.')]
     (d/'overview.md').write_text('\n'.join(lines),encoding='utf8')
     page=(d/'report.html').read_text(encoding='utf8')
     import re as regex
     body=regex.sub(r'\[(\d\d:\d\d:\d\d)\]\(play.html#(\d+)\)',r'<a href="play.html#\2">\1</a>',html.escape('\n'.join(lines[4:])))
-    panel='<details id="insights" open><summary>Mission summary</summary><pre style="white-space:pre-wrap">'+body+'</pre></details>'
+    panel=ui('<details id="insights" open><summary>Mission summary</summary><pre style="white-space:pre-wrap">', '<details id="insights" open><summary>Сводка прохождения</summary><pre style="white-space:pre-wrap">')+body+'</pre></details>'
     page=regex.sub('<details id="insights".*?</details>','',page,flags=regex.S)
     (d/'report.html').write_text(page.replace('<header>',panel+'<header>'),encoding='utf8')

@@ -1,7 +1,9 @@
 param([switch]$Windowed)
 $name = if ($Windowed) {'pythonw.exe'} else {'python.exe'}
-if ($env:RECORDER_PYTHON) {
-    $exe = Join-Path (Split-Path -Parent $env:RECORDER_PYTHON) $name
+. "$PSScriptRoot\Settings.ps1"
+$pythonPath = Get-RecorderOption RECORDER_PYTHON
+if ($pythonPath) {
+    $exe = Join-Path (Split-Path -Parent $pythonPath) $name
 } elseif (Test-Path "$PSScriptRoot\.venv\Scripts\$name") {
     $exe = "$PSScriptRoot\.venv\Scripts\$name"
 } else {

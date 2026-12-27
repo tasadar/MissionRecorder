@@ -32,7 +32,7 @@ python -m venv .venv
 
 - For Eden, set `RECORDER_EDEN` to the full executable path and run `.\Start.ps1 -Client Eden`. If you configure both clients, use different executables.
 - To use a different Python environment, set `RECORDER_PYTHON` to the full path to its python.exe. Environment variables set in PowerShell last for the current session.
-- Use `-Lang ru` for Russian OCR. The recorder interface and report headings remain in English. Some objective and column recognition relies on English text. Check the frames when a result is uncertain.
+- The default interface language is English. Use `-UiLanguage ru` or `-UiLanguage en` with Start.ps1 to choose the panel and background report language. Set `RECORDER_UI` to `ru` or `en` for all scripts. Use `-Lang ru` separately for Russian OCR. Some objective and column recognition relies on English text. Check the frames when a result is uncertain.
 
 ## Review a recording
 
@@ -55,6 +55,10 @@ Enter the folder name of a completed recording. Add `-ReportsOnly` to reuse cach
 $run = Read-Host "Recording folder name"
 .\Analyze.ps1 -Run $run
 ```
+
+### Local settings
+
+To keep your preferences between sessions, create an untracked `recorder.local.json` file next to Start.ps1. Use environment variable names as JSON keys, for example `{"RECORDER_UI": "ru"}`. You can also set `RECORDER_TQ`, `RECORDER_EDEN`, `RECORDER_PYTHON`, `RECORDER_EDEN_ROOT` and `RECORDER_MISSIONS` there. Use forward slashes in paths. Environment variables take priority. Keep this file private.
 
 ## Match a career mission
 
@@ -98,8 +102,8 @@ The repository uses an explicit list of permitted files in `.gitignore`. Review 
 The tests use temporary synthetic data. Run each script in a separate process.
 
 ```powershell
-foreach ($test in Get-ChildItem test_*.py) {
-    & .\.venv\Scripts\python.exe -B -X utf8 $test.FullName
-    if ($LASTEXITCODE) { throw $test.Name }
+foreach ($test in 'test_cycle.py','test_index.py','test_log_status.py','test_missions.py','test_standalone.py') {
+    & .\.venv\Scripts\python.exe -B -X utf8 $test
+    if ($LASTEXITCODE) { throw $test }
 }
 ```

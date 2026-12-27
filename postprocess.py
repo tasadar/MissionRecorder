@@ -2,6 +2,7 @@
 import argparse, json, os, re, subprocess, sys, tempfile, time
 from datetime import datetime
 from pathlib import Path
+from settings import LOCAL, ui
 from client_source import source_info,LABEL
 
 BASE=Path(__file__).resolve().parent
@@ -56,9 +57,11 @@ def index_entry(folder,identity,state,source):
     day=datetime.fromtimestamp(read(folder/'capture.json')['start']).strftime('%Y-%m-%d')
     run=folder.name
     name=run if state=='ready' else f'\x60{run}\x60'
-    label=identity['label'] if identity else 'Review needed'
-    links=[('analysis.json','Error')] if state=='failed' else [
-        ('overview.md','Summary'),('report.html','Report'),('summary.json','JSON')]
+    label=identity['label'] if identity else ui('Review needed', 'Требуется сверка')
+    links=[('analysis.json',ui('Error', 'Ошибка'))] if state=='failed' else [
+        ('overview.md',ui('Summary', 'Сводка')),('report.html',ui('Report', 'Отчёт')),('summary.json','JSON')]
+    if LOCAL.get('localReports') and (folder/'agent.json').is_file():
+        links.insert(0,('agent.json',ui('Brief','Кратко')))
     links=[pair for pair in links if (folder/pair[0]).exists()]
     data=' · '.join(f'[{text}](Samples/{run}/{file})' for file,text in links)
     return f'| {name} · {day} · {LABEL[source]} | {label} | {data} | <!-- recorder:auto -->'
@@ -103,6 +106,9 @@ def finish(folder,source,index_only=False,selection=None,auto=False):
         elif auto:
             override.unlink(missing_ok=True)
     state='ready' if identity else 'review'
+    if LOCAL.get('localReports') and folder.parents[1] == Path(__file__).resolve().parent:
+        from local_reports import prepare
+        state,identity=prepare(folder,source,state,identity,index_only)
     publish(folder,identity,state,source)
     return state,identity
 
@@ -126,7 +132,7 @@ def manual_report(folder,args):
     state,identity=finish(folder,source,selection=selection,auto=args.auto)
     mark(folder,job,state,run=folder.name,stage='indexed',clientSource=source,identity=identity,error=None)
     summary=read(folder/'summary.json')
-    print(identity['label'] if identity else 'Review needed. '+summary['reviewReason'])
+    print(identity['label'] if identity else ui('Review needed. ', 'Нужна сверка. ')+summary['reviewReason'])
     status=summary['derived']['comparison'].get('status')
     if identity and status:print(status)
 
@@ -170,6 +176,9 @@ def drain(base):
                 process(folder,job)
             except Exception as exc:
                 mark(folder,job,'failed',error=type(exc).__name__)
+                if LOCAL.get('localReports'):
+                    from local_reports import record_error
+                    record_error(folder,exc)
                 try:publish(folder,None,'failed',source_info(folder)['clientSource'])
                 except (OSError,ValueError,KeyError,StopIteration):pass
 

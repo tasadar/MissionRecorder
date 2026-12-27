@@ -1,6 +1,6 @@
 """Resolve career missions from recorded UI text, without a running server."""
 import json
-import os
+from settings import option, ui
 import re
 import unicodedata
 from pathlib import Path
@@ -69,28 +69,28 @@ def identify(events):
                 titles.add(title)
                 stages.add(TITLES[title])
     if len(agents) != 1:
-        return None, 'Show one career agent name in the mission window.'
+        return None, ui('Show one career agent name in the mission window.', 'Покажите имя одного карьерного агента в окне задания.')
     aid = agents.pop()
     a = AGENTS[aid]
     if normalize(a['system']) not in systems:
-        return None, 'The agent’s home system was not confirmed.'
+        return None, ui('The agent’s home system was not confirmed.', 'Не удалось подтвердить систему агента.')
     if len(stages) != 1 or not titles:
-        return None, 'Show one full mission title and its stage number.'
+        return None, ui('Show one full mission title and its stage number.', 'Покажите полный заголовок одного задания с номером этапа.')
     stage, total = stages.pop()
     chain = CHAINS[a['root']]
     if total != len(chain) or not 1 <= stage <= total:
-        return None, 'The stage number does not fit the agent’s chain.'
+        return None, ui('The stage number does not fit the agent’s chain.', 'Номер этапа не соответствует цепочке агента.')
     m = chain[stage - 1]
     if not titles.issubset(variants(m, 'title')):
-        return None, 'The title and agent chain disagree.'
+        return None, ui('The title and agent chain disagree.', 'Заголовок не соответствует цепочке агента.')
     return identity(m['id'], aid, 'automatic'), None
 
 
 def catalog_path():
-    if os.getenv('RECORDER_MISSIONS'):
-        return Path(os.environ['RECORDER_MISSIONS'])
-    if os.getenv('RECORDER_EDEN_ROOT'):
-        root = Path(os.environ['RECORDER_EDEN_ROOT'])
+    if option('RECORDER_MISSIONS'):
+        return Path(option('RECORDER_MISSIONS'))
+    if option('RECORDER_EDEN_ROOT'):
+        root = Path(option('RECORDER_EDEN_ROOT'))
         for relative in ('content/Agents', 'src/Eden.World/Agents', 'Agents', ''):
             path = root / relative / CATALOG
             if path.is_file():
@@ -104,7 +104,7 @@ def definition(match):
         return None, 'unmapped'
     path = catalog_path()
     if path is None:
-        return None, 'No Eden catalog configured. Identification only.'
+        return None, ui('No Eden catalog configured. Identification only.', 'Каталог Eden не настроен. Доступно только определение задания.')
     try:
         catalog = json.loads(path.read_text(encoding='utf-8-sig'))
         if catalog.get('build', BUILD) != BUILD:
@@ -130,15 +130,15 @@ def choose():
         for i, item in enumerate(items, 1):
             print(f'  {i:2}  {describe(item)}')
         while True:
-            value = input('Number (Enter to cancel): ').strip()
+            value = input(ui('Number (Enter to cancel): ', 'Номер (Enter для отмены): ')).strip()
             if not value:
-                raise SystemExit('Selection cancelled.')
+                raise SystemExit(ui('Selection cancelled.', 'Выбор отменён.'))
             if value.isdecimal() and 1 <= int(value) <= len(items):
                 return items[int(value)-1]
-            print('Choose a number from the list.')
+            print(ui('Choose a number from the list.', 'Укажите номер из списка.'))
 
-    system = pick('Career system', sorted({a['system'] for a in AGENTS.values()}), str)
+    system = pick(ui('Career system', 'Система'), sorted({a['system'] for a in AGENTS.values()}), str)
     agents = sorted((a for a in AGENTS.values() if a['system'] == system), key=lambda a: a['career'])
-    agent = pick('Career agent', agents, lambda a: f"{a['career']} · {a['name']}")
-    mission = pick('Mission', CHAINS[agent['root']], lambda m: f"{m['title']} · {m['id']}")
+    agent = pick(ui('Career agent', 'Карьерный агент'), agents, lambda a: f"{a['career']} · {a['name']}")
+    mission = pick(ui('Mission','Миссия'), CHAINS[agent['root']], lambda m: f"{m['title']} · {m['id']}")
     return identity(mission['id'], agent['id'])
