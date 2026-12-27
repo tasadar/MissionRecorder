@@ -29,3 +29,6 @@
 !/test_standalone.py
 !/words.ps1
 !/README.md
+!/career-agents.json
+!/mission_match.py
+!/test_missions.py

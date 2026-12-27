@@ -80,16 +80,56 @@ def publish(folder,identity,state,source):
     if path.read_bytes()!=raw:raise RuntimeError('INDEX.md changed during update')
     atomic(path,''.join(lines))
 
-def finish(folder,source,index_only=False):
-    ensure_index(folder.parents[1])
+def finish(folder,source,index_only=False,selection=None,auto=False):
+    import mission_match as missions
     if index_only:
-        if read(folder/'summary.json')['run'] != folder.name:
+        summary=read(folder/'summary.json')
+        if summary['run'] != folder.name:
             raise ValueError('Cached run differs')
+        identity=summary.get('identity')
     else:
         import insights
-        insights.main(folder,0)
-    publish(folder,None,'review',source)
-    return 'review',None
+        override=folder/'selection.json'
+        identity=selection
+        if not auto and not selection and override.exists():
+            saved=read(override)
+            identity=missions.identity(saved['missionId'],saved.get('agentId'))
+        reason=None
+        if not identity:
+            identity,reason=missions.identify(read(folder/'events.json'))
+        insights.main(folder,identity,reason)
+        if selection:
+            atomic(override,json.dumps(selection,ensure_ascii=False))
+        elif auto:
+            override.unlink(missing_ok=True)
+    state='ready' if identity else 'review'
+    publish(folder,identity,state,source)
+    return state,identity
+
+
+def manual_report(folder,args):
+    import mission_match as missions
+    if not (folder/'events.json').exists():
+        raise SystemExit('Analyze the recording before selecting a mission.')
+    selection=None
+    if args.choose:
+        selection=missions.choose()
+    elif args.mission:
+        if args.mission not in missions.STAGES:
+            raise SystemExit('Unknown career mission ID.')
+        selection=missions.identity(args.mission)
+    job_file=folder/'analysis.json'
+    job=read(job_file) if job_file.exists() else {}
+    if job.get('state') in PENDING:
+        raise SystemExit('Wait for background analysis to finish.')
+    source=source_info(folder)['clientSource']
+    state,identity=finish(folder,source,selection=selection,auto=args.auto)
+    mark(folder,job,state,run=folder.name,stage='indexed',clientSource=source,identity=identity,error=None)
+    summary=read(folder/'summary.json')
+    print(identity['label'] if identity else 'Review needed. '+summary['reviewReason'])
+    status=summary['derived']['comparison'].get('status')
+    if identity and status:print(status)
+
 
 def process(folder,job):
     from guide import check_export
@@ -140,10 +180,18 @@ if __name__=='__main__':
     ap.add_argument('--reports-only',action='store_true')
     ap.add_argument('--index-only',action='store_true')
     ap.add_argument('--manual-layout',action='store_true')
+    ap.add_argument('--report',action='store_true')
+    choice=ap.add_mutually_exclusive_group()
+    choice.add_argument('--choose',action='store_true')
+    choice.add_argument('--mission',type=int)
+    choice.add_argument('--auto',action='store_true')
     args=ap.parse_args()
     if args.run:
         if not re.fullmatch('[a-zA-Z0-9_-]+',args.run):ap.error('Invalid run')
         d=BASE/'Samples'/args.run
         if not (d/'capture.json').exists():ap.error('No capture')
+        if args.report:
+            manual_report(d,args)
+            sys.exit(0)
         enqueue(d,args.lang or read(d/'capture.json').get('language','en-US'),args.reports_only,args.manual_layout,args.index_only)
     else:drain(BASE)

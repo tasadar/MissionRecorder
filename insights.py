@@ -1,9 +1,8 @@
 """Offline evidence extraction. Never treat a client range as a spawn coordinate."""
-import os
 from icon_cache import hostile_rows
 from calibrate import BASE,read,write
 from datetime import datetime,timezone
-import statistics,re,sys,html
+import statistics,re,html
 from collections import Counter,defaultdict
 from pathlib import Path
 from PIL import Image
@@ -158,12 +157,10 @@ def offer_items(d,e,lang,expected):
         items.append(item)
     return items
 
-def rewards(d,events,lang,mission):
+def rewards(d,events,lang,m):
     expected=[]
     catalog=BASE/'career-rewards.json'
-    if mission and catalog.exists():
-        definitions=read(Path(os.environ['RECORDER_MISSIONS']))
-        m=next((m for m in definitions['missions'] if m['missionId']==int(mission)),{})
+    if m and catalog.exists():
         names=read(catalog)
         expected=[names[str(t)] for t in m.get('itemReward',{}).get('types',[]) if str(t) in names]
     bounty=[dict(**ref(e),isk=num(e['text'].split('ISK')[0])) for e in events if e['kind']=='bounty' and 'ISK' in e['text']]
@@ -180,7 +177,7 @@ def rewards(d,events,lang,mission):
                     region=im.crop((int(.35*im.width),int(.62*im.height),int(.71*im.width),int(.91*im.height)))
                     ImageOps.invert(region.convert('L')).save(dest)
             evidence.append((e,dest))
-    if evidence:
+    if any(not Path(str(dest)+'.en-US.json').exists() for _,dest in evidence):
         from calibrate import ocr
         ocr(folder)
     for e,dest in evidence:
@@ -210,11 +207,8 @@ def waves(events):
             total=den
     return out
 
-def compare(d,events,observations,waves_,mission):
-    if not mission:return {'status':'unmapped'}
-    definitions=Path(os.environ['RECORDER_MISSIONS'])
-    m=next((x for x in read(definitions)['missions'] if x['missionId']==int(mission)),None)
-    if not m:return {'status':'unknown id'}
+def compare(d,events,observations,waves_,m):
+    mission=m['missionId']
     catalog=read(BASE/'career-types.json')
     names=sorted({catalog.get(str(t),str(t)) for w in m.get('waves',[]) for g in w['groups'] for t in g['types']})
     counts=[sum(g['count'] for g in w['groups']) for w in m.get('waves',[])]
@@ -242,13 +236,16 @@ def compare(d,events,observations,waves_,mission):
     def item(expected,actual,complete):
         return dict(eden=expected,observed=actual,status=('match' if actual==expected else 'review') if complete else 'insufficient')
     return dict(peakGroup=item(dict(expected) if len(counts)==1 else None,dict(peak),len(counts)==1 and len(peakEvidence)>=2),
-        peakFrames=peakEvidence,missionId=mission,source=definitions.name,rooms=[r['roomId'] for r in m.get('rooms',[])],
+        peakFrames=peakEvidence,missionId=mission,source="Eden career catalog",rooms=[r['roomId'] for r in m.get('rooms',[])],
         waves=item(counts,observed,bool(observed)),types=item(names,sorted(actors),bool(actors)),
         gates=item(len(m.get('gates',[])),gates,any(e['source']=='LogLite' for e in events)),
         ranges=[g.get('range') for w in m.get('waves',[]) for g in w['groups']],
         conditions={k:v for k,v in m.items() if k.startswith('career') and k!='career'},
         optional=[i+1 for i,w in enumerate(m.get('waves',[])) if all(g.get('required') is False for g in w['groups'])])
-def main(d,mission):
+def main(d,identity,reason=None):
+    from mission_match import definition
+    mission=identity["missionId"] if identity else None
+    definition_row,status=definition(identity)
     ev=read(d/'events.json')
     layout=read(d/'layout.json')
     obs=overview(d,ev,layout,read(d/'panels-index.json')['language'])
@@ -263,8 +260,9 @@ def main(d,mission):
     w=waves(ev)
     c=combat(ev)
     trans=transactions(ev)
-    money=rewards(d,ev,read(d/'panels-index.json')['language'],mission)
-    cmp=compare(d,ev,obs,w,mission)
+    money=rewards(d,ev,read(d/'panels-index.json')['language'],definition_row)
+    cmp=compare(d,ev,obs,w,definition_row) if definition_row else {'status':status}
+    if mission:cmp['missionId']=mission
     changes=[e for e in ev if e['kind'] in ('icons','baseline')]
     gates=[e for e in ev if e['source']=='LogLite' and 'Gate activated' in e['text']]
     signals=[e for e in ev if e['kind'] in ('bounty','notify') or e in gates]
@@ -286,7 +284,7 @@ def main(d,mission):
             m=re.search(r"([A-Za-z][A-Za-z '-]{2,45}) ?\((\d+) of (\d+)\)",s)
             if m:mission_titles[m[0]]+=1
     from client_source import source_info,label
-    summary=dict(**source_info(d),ocrTitleCandidates=mission_titles.most_common(5),run=d.name,version=2,inputs={f:(d/f).exists() for f in ('capture.json','loglite.txt','gamelog.txt')},
+    summary=dict(**source_info(d),ocrTitleCandidates=mission_titles.most_common(5),run=d.name,version=3,identity=identity,reviewReason=reason,inputs={f:(d/f).exists() for f in ('capture.json','loglite.txt','gamelog.txt')},
         measured=dict(frames=len(list((d/'frames').glob('*.jpg'))),events=len(ev),gates=gates,objectives=[e for e in ev if e['kind']=='objective'],
           views=[e for e in ev if e['kind'] in ('view','gap')],visibleChanges=changes,standings=trans,rewards=money),
         derived=dict(combat=c,trackerWaves=w,comparison=cmp,tracks=len(set(o['track'] for o in obs)),speedSamples=len(speed)),
@@ -299,6 +297,7 @@ def main(d,mission):
         return f"[{t}](play.html#{Path(e['frame']).stem})" if 'frame' in e else t
     lines=[f'# {d.name} · {label(d)} · Mission Recorder','',
         '[Timeline](report.html) · [Recording](play.html) · [Summary](summary.json) · [Movement](movement.json) · [Combat](combat.json)','',
+        '## Career mission','',identity['label'] if identity else 'Review needed. '+reason,'',
         '## Observations','',f"Recorded {summary['measured']['frames']} frames. Overview headers matched in {layout['matched']} of {layout['sampled']} samples. HUD speed readings · {len(speed)}.",
         'Input files · '+', '.join(k for k,v in summary['inputs'].items() if v),
         '','### Objectives and gates','']
@@ -332,7 +331,7 @@ def main(d,mission):
         f"- Increases in target count · {[i['added'] for i in w]}.",'','## Mission catalog comparison','']
     for k in ('missionId','waves','types','peakGroup','gates','optional','conditions'):
         if k in cmp:lines.append(f'- {k} — {cmp[k]}')
-    if not mission:lines.append('No mission definition selected.')
+    if not definition_row:lines.append(status if mission else 'Select a mission to compare this recording.')
     lines+=['','## Limitations and hypotheses','',
         'Standings timestamps show when you viewed the history. Check the original frames for identical entries that may have merged.',
         'Distances are relative to the moving pilot. Spawn coordinates are unknown. Identical NPCs can be hard to track individually. A higher icon count may reflect a change in visibility.',
@@ -344,4 +343,3 @@ def main(d,mission):
     panel='<details id="insights" open><summary>Mission summary</summary><pre style="white-space:pre-wrap">'+body+'</pre></details>'
     page=regex.sub('<details id="insights".*?</details>','',page,flags=regex.S)
     (d/'report.html').write_text(page.replace('<header>',panel+'<header>'),encoding='utf8')
-if __name__=='__main__':main(Path(sys.argv[1]),int(sys.argv[2]) if len(sys.argv)>2 else 0)

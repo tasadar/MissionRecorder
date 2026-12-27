@@ -7,7 +7,7 @@ from PIL import ImageOps
 STEPS=[
     ('notifications','Show notifications','Open your recent EVE notifications.'),
     ('before','Show starting standings','Open your standings history.'),
-    ('offer','Show the mission offer','Open the agent window and show the rewards.'),
+    ('offer','Show the mission offer','Show the agent name, system, full mission title, and rewards.'),
     ('flight','Complete the mission','Click Done after you turn in the mission.'),
     ('after','Show final standings','Reopen your standings history after turn-in.'),
     ('finish','Click Stop','')]

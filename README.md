@@ -36,7 +36,7 @@ python -m venv .venv
 
 ## Review a recording
 
-Open the local `INDEX.md` or the recording folder under `Samples`. The `review` state in `analysis.json` means the report is ready for manual review. If the state is `failed`, check the processing stage, OCR language, and whether the LogLite export belongs to the recorded session.
+Open the local `INDEX.md` or the recording folder under `Samples`. In `analysis.json`, `ready` means a mission was identified and `review` means the recording needs manual identification. Check the report for the separate catalog comparison results. If the state is `failed`, check the processing stage, OCR language, and whether the LogLite export belongs to the recorded session.
 
 | File | Contents |
 | --- | --- |
@@ -56,7 +56,36 @@ $run = Read-Host "Recording folder name"
 .\Analyze.ps1 -Run $run
 ```
 
-For an optional comparison, set `RECORDER_MISSIONS` to the path of a JSON catalog and pass a numeric mission ID with `-Mission`. The catalog must contain a `missions` array in the Eden career mission format. Recording works without a catalog.
+## Match a career mission
+
+Matching runs automatically after the LogLite export and during manual analysis. The bundled directory covers 100 career agents in 20 systems and 180 distinct stages across 20 chains in build 3662168. It contains public NPC identifiers, names, systems, divisions, and stage titles derived from the static NPC, station, solar system, and mission catalogs. English and Russian aliases are used for recognition.
+
+Keep the agent name, home system, and full title with its stage number visible for a few seconds. The recorder looks for a complete mission heading in the offer, dialog, or objectives panel. It ignores agent lists and standings history when selecting the agent. If OCR finds conflicting evidence or cannot confirm the match, open the report to see why.
+
+The report and INDEX.md show whether the match was automatic or manual. The identity field in summary.json includes the mission ID and stage. A match identifies the mission even when Eden is unavailable.
+
+### Compare with Eden
+
+To compare waves, NPC types, and gates, set the installation directory before starting the recorder. The server can be offline.
+
+```powershell
+$env:RECORDER_EDEN_ROOT = Read-Host "Eden installation or server source directory"
+```
+
+The recorder looks for `career-missions-3662168.json` in `content/Agents`, `src/Eden.World/Agents`, `Agents`, and the selected directory. To specify a file directly, set `RECORDER_MISSIONS` to its full path. This takes precedence over the directory. If the file is missing or the chain differs, the report explains why comparison was skipped.
+
+### Correct a match
+
+After analysis finishes, run the following command and pick the system, agent, and mission from the numbered lists. Press Enter to cancel. The recorder reuses existing events and saves your choice in the recording folder.
+
+```powershell
+$run = Read-Host "Recording folder name"
+.\Analyze.ps1 -Run $run -Rematch -ChooseMission
+```
+
+- If you already know the ID, use `-Rematch -Mission 15111` instead. An ID alone does not identify a specific agent.
+- Use `-Rematch -AutoMatch` to remove the manual choice and try OCR matching again.
+- Use `-Rematch` on its own to refresh the comparison after configuring a catalog. Manual choices survive reanalysis.
 
 ## Privacy
 
