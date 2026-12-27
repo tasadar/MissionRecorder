@@ -1,59 +1,72 @@
 # Mission Recorder
 
-Приложение для Windows записывает прохождение миссий EVE Online и сопоставляет кадры с GameLog, экспортом LogLite и текстом, распознанным Windows OCR. Результат можно открыть в браузере без веб-сервера. Панель подсказывает, что показать на экране. Игрок управляет клиентом самостоятельно.
+Mission Recorder is a Windows app for reviewing EVE Online missions. It matches screenshots with GameLog entries, LogLite events, and text recognized by Windows OCR. Open the timeline in a browser and select an event to see the nearest frame. No web server is required.
 
-## Установка
+The recorder guides you through each step while you control the game.
 
-Нужны PowerShell 7, Windows PowerShell 5.1, Python 3.12 с Tk, LogLite и установленный компонент Windows OCR для языка клиента. Откройте PowerShell 7 в корне проекта.
+## Installation
+
+Use Windows with PowerShell 7, Windows PowerShell 5.1, Python 3.12 with Tk, LogLite, and the Windows OCR language pack for your game client. Open PowerShell 7 in the project folder and run the following commands.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-## Первая запись
+## Record a mission
 
-1. Оставьте минимум 3 ГиБ свободного места. Закройте личные окна и отключите всплывающие уведомления. При записи в кадр могут попасть другие окна поверх игры.
-2. Укажите полный путь к исполняемому файлу клиента Tranquility без кавычек в ответ на запрос команды. Запустите панель до входа в игру.
+1. Make sure you have at least 3 GiB of free space. Close private windows and disable desktop notifications. Anything covering the game window can appear in screenshots.
+2. Before signing in to the game, run the commands below. At the prompt, enter the full path to the Tranquility client executable without quotation marks.
+
+   ```powershell
+   $env:RECORDER_TQ = Read-Host "Full path to exefile.exe"
+   .\Start.ps1 -Client TQ -Lang en-US
+   ```
+
+3. Check the client name and LogLite connection on the recorder panel. If LogLite does not start, open it from the official launcher.
+4. While docked, click **Start**, return to the game, and follow the prompts. Keep the **Distance**, **Name**, and **Type** columns visible in the Overview.
+5. Turn in the mission, click **Done**, and show your updated standings. Click **Stop**, then **Copy path**. In LogLite, choose **File → Export as text**, paste the path into the file name field, and save.
+6. Wait for the recorder to verify the export. Close the panel when you are finished, or follow the prompts to record the next mission.
+
+### Client and language settings
+
+- For Eden, set `RECORDER_EDEN` to the full executable path and run `.\Start.ps1 -Client Eden`. If you configure both clients, use different executables.
+- To use a different Python environment, set `RECORDER_PYTHON` to the full path to its python.exe. Environment variables set in PowerShell last for the current session.
+- Use `-Lang ru` for Russian OCR. The recorder interface and report headings remain in English. Some objective and column recognition relies on English text. Check the frames when a result is uncertain.
+
+## Review a recording
+
+Open the local `INDEX.md` or the recording folder under `Samples`. The `review` state in `analysis.json` means the report is ready for manual review. If the state is `failed`, check the processing stage, OCR language, and whether the LogLite export belongs to the recorded session.
+
+| File | Contents |
+| --- | --- |
+| `report.html` | Searchable timeline with links to frames |
+| `play.html` | Frame playback with speed and navigation controls |
+| `overview.md` | Mission summary, standings, rewards, and combat |
+| `summary.json` | Structured observations and calculations |
+
+Events close together in time may be unrelated. Use the original frames to verify suspected triggers.
+
+### Run analysis again
+
+Enter the folder name of a completed recording. Add `-ReportsOnly` to reuse cached OCR results.
 
 ```powershell
-$env:RECORDER_TQ = Read-Host "Путь к exefile.exe"
-.\Start.ps1 -Client TQ -Lang en-US
-```
-
-Для отдельного клиента Eden задайте `RECORDER_EDEN` и используйте `-Client Eden`. Если указаны оба клиента, выберите разные файлы. Настройки действуют в текущем сеансе PowerShell. Чтобы использовать другое окружение Python, задайте `RECORDER_PYTHON` полным путём к python.exe.
-
-3. Проверьте название клиента на панели и подключение LogLite. Если он не запустился, откройте его через лаунчер. На станции нажмите «Старт», вернитесь к игре и следуйте подсказкам. Оставьте видимыми колонки Distance, Name и Type в Overview.
-4. После сдачи задания нажмите «Стоп», затем «Путь». В LogLite выберите File → Export as text, вставьте скопированный путь и сохраните файл. Дождитесь проверки экспорта. Закройте панель, если следующая запись не нужна.
-
-Параметр `-Lang ru` меняет язык OCR. Часть распознавания целей и заголовков рассчитана на английский интерфейс. Проверяйте вывод по кадрам.
-
-## Отчёты
-
-Откройте локальный INDEX.md или папку прогона в Samples. В analysis.json состояние review означает, что отчёт готов к ручной сверке. При failed проверьте этап обработки, язык OCR и принадлежность экспорта нужному сеансу.
-
-- report.html показывает хронологию и ссылки на кадры.
-- play.html воспроизводит последовательность кадров.
-- overview.md и summary.json содержат сводку. Совпадение событий по времени само по себе не подтверждает причинную связь.
-
-Для повторного анализа завершённой записи подставьте имя её папки. При наличии готового кэша OCR можно добавить `-ReportsOnly`.
-
-```powershell
-$run = Read-Host "Имя папки прогона"
+$run = Read-Host "Recording folder name"
 .\Analyze.ps1 -Run $run
 ```
 
-Для сравнения с собственным каталогом укажите путь к JSON в `RECORDER_MISSIONS` и добавьте `-Mission` с числовым ID. Каталог должен содержать массив missions с определениями в формате карьерных миссий Eden. Для обычной записи он не нужен.
+For an optional comparison, set `RECORDER_MISSIONS` to the path of a JSON catalog and pass a numeric mission ID with `-Mission`. The catalog must contain a `missions` array in the Eden career mission format. Recording works without a catalog.
 
-## Конфиденциальность
+## Privacy
 
-Записи остаются на компьютере. Экспорт LogLite может включать сообщения других сеансов. Кадры, журналы и отчёты могут содержать имена, переписку, сведения о кошельке, время и идентификаторы процессов. Не публикуйте Samples, INDEX.md или необработанные отчёты. Удаляйте ненужные записи после завершения анализа.
+The recorder stores data locally. A LogLite export may include earlier sessions. Screenshots, logs, and reports can contain character names, private messages, wallet details, timestamps, and process IDs. Keep `Samples`, `INDEX.md`, and raw reports private. Delete recordings you no longer need after analysis finishes.
 
-Git отслеживает только перечисленные в .gitignore исходные файлы, справочники и документацию. При добавлении нового исходника сначала проверьте его содержимое и явно разрешите его имя.
+The repository uses an explicit list of permitted files in `.gitignore`. Review new source files before adding their names to the list.
 
-## Проверка без игры
+## Run tests without the game
 
-Тесты работают на временных синтетических данных. Запускайте каждый файл в отдельном процессе.
+The tests use temporary synthetic data. Run each script in a separate process.
 
 ```powershell
 foreach ($test in Get-ChildItem test_*.py) {

@@ -5,12 +5,12 @@ from pathlib import Path
 from PIL import ImageOps
 
 STEPS=[
-    ('notifications','Покажите окно нотификаций','Откройте последние уведомления EVE.'),
-    ('before','Покажите стендинг до миссии','Откройте историю отношений.'),
-    ('offer','Покажите задание','Откройте окно агента с наградами.'),
-    ('flight','Пройдите миссию','После сдачи нажмите «Сдано».'),
-    ('after','Покажите итоговый стендинг','Откройте историю после сдачи.'),
-    ('finish','Нажмите «Стоп»','')]
+    ('notifications','Show notifications','Open your recent EVE notifications.'),
+    ('before','Show starting standings','Open your standings history.'),
+    ('offer','Show the mission offer','Open the agent window and show the rewards.'),
+    ('flight','Complete the mission','Click Done after you turn in the mission.'),
+    ('after','Show final standings','Reopen your standings history after turn-in.'),
+    ('finish','Click Stop','')]
 def evidence(words):
     text=' '.join(b['text'] for b in words)
     flags=set()

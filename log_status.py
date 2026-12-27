@@ -31,10 +31,10 @@ def ensure_logger():
     try:
         if check()!='none':return
         path=Path(os.environ['LOCALAPPDATA'])/'eve-online'/'LogLite.exe'
-        if not path.is_file():return 'LogLite не найден. Откройте его через официальный лаунчер.'
+        if not path.is_file():return 'LogLite was not found. Open it from the official launcher.'
         subprocess.Popen([str(path)],cwd=path.parent)
     except (OSError,KeyError):
-        return 'Не удалось запустить LogLite. Откройте его вручную.'
+        return 'Could not start LogLite. Open it manually.'
 
 
 def tcp_rows():
@@ -72,9 +72,9 @@ def check(client=None,source='TQ'):
     except OSError:return 'unknown'
 
 MESSAGES={
- 'connected':('LogLite подключён','На станции нажмите «Старт» и вернитесь в игру.'),
- 'waiting':('LogLite открыт','Ожидаю подключения выбранного клиента.'),
- 'starting':('LogLite запущен','Ожидаю готовности LogLite.'),
- 'busy':('Порт LogLite занят','Проверьте, какое приложение использует порт 3273.'),
- 'none':('LogLite не найден','Откройте LogLite через официальный лаунчер.'),
- 'unknown':('Проверка недоступна','Проверьте подключение LogLite вручную.')}
+ 'connected':('LogLite connected','While docked, click Start and return to the game.'),
+ 'waiting':('LogLite is open','Waiting for the selected client to connect.'),
+ 'starting':('LogLite is starting','Waiting for LogLite to be ready.'),
+ 'busy':('LogLite port in use','Check which application is using port 3273.'),
+ 'none':('LogLite not found','Open LogLite from the official launcher.'),
+ 'unknown':('Connection check unavailable','Check the LogLite connection manually.')}

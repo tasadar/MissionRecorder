@@ -53,12 +53,12 @@ def enqueue(folder,lang,reports=False,manual=False,index_only=False):
     launch()
 
 def index_entry(folder,identity,state,source):
-    day=datetime.fromtimestamp(read(folder/'capture.json')['start']).strftime('%d.%m.%Y')
+    day=datetime.fromtimestamp(read(folder/'capture.json')['start']).strftime('%Y-%m-%d')
     run=folder.name
     name=run if state=='ready' else f'\x60{run}\x60'
-    label=identity['label'] if identity else 'Требуется сверка'
-    links=[('analysis.json','Ошибка')] if state=='failed' else [
-        ('overview.md','Сводка'),('report.html','Отчёт'),('summary.json','JSON')]
+    label=identity['label'] if identity else 'Review needed'
+    links=[('analysis.json','Error')] if state=='failed' else [
+        ('overview.md','Summary'),('report.html','Report'),('summary.json','JSON')]
     links=[pair for pair in links if (folder/pair[0]).exists()]
     data=' · '.join(f'[{text}](Samples/{run}/{file})' for file,text in links)
     return f'| {name} · {day} · {LABEL[source]} | {label} | {data} | <!-- recorder:auto -->'

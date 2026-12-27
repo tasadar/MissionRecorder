@@ -7,7 +7,7 @@ import postprocess as q
 with tempfile.TemporaryDirectory() as tmp:
     base=Path(tmp)
     index=base/'INDEX.md'
-    index.write_text('| Прогон | Миссия | Данные |\n|---|---|---|\n',encoding='utf8')
+    index.write_text('| Run | Mission | Reports |\n|---|---|---|\n',encoding='utf8')
     folders=[]
     for i in range(2):
         folder=base/'Samples'/f'TQ-{i+7:03}'

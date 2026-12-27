@@ -5,7 +5,7 @@ CLIENTS = {key: Path(value).resolve() for key in ('TQ', 'Eden')
            if (value := os.environ.get('RECORDER_' + key.upper()))
            and Path(value).name.lower() == 'exefile.exe' and Path(value).is_file()}
 PREFIX={'TQ':'TQ','Eden':'Local'}
-LABEL={'TQ':'Tranquility','Eden':'Eden','unknown':'Источник неизвестен'}
+LABEL={'TQ':'Tranquility','Eden':'Eden','unknown':'Unknown source'}
 
 def named_source(name):
     for source,prefix in PREFIX.items():
@@ -20,9 +20,9 @@ def source_info(folder):
     if source is None:
         return dict(clientSource=name,sourceProof='legacy-name')
     if source not in PREFIX or name not in ('unknown',source):
-        raise ValueError('Конфликт источника клиента и имени записи')
+        raise ValueError('The client source does not match the recording name')
     return dict(clientSource=source,sourceProof='capture',clientPid=cap['pid'])
 
 def label(folder):
     info=source_info(folder)
-    return LABEL[info['clientSource']]+(' (по имени папки)' if info['sourceProof']=='legacy-name' else '')
+    return LABEL[info['clientSource']]+(' (inferred from folder name)' if info['sourceProof']=='legacy-name' else '')
