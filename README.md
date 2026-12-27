@@ -33,6 +33,18 @@ This excerpt comes from a Tranquility recording. The screenshots above use demo 
 
 The recording confirms three repairs on Tranquility. It doesn't establish the exact moment the objective updated or when the vessel began to warp.
 
+## Sample report — Angel of Mercy (2 of 10)
+
+**Did the same enemies appear after the acceleration gate?** Both groups had three ships. Comparing the NPC types revealed a difference that a simple count would have missed.
+
+| NPC type | Tranquility recording | Eden mission definition at the time |
+| --- | ---: | ---: |
+| Corpii Follower | 2 | 3 |
+| Corpii Worshipper | 1 | 0 |
+| **Total** | **3** | **3** |
+
+We used the gate activation in LogLite to find the arrival sequence, then checked the ship names in the recorded Overview. A second run would help determine whether the group composition varies before we change Eden's mission definition.
+
 ## Installation
 
 Use Windows with PowerShell 7, Windows PowerShell 5.1, Python 3.12 with Tk, LogLite, and the Windows OCR language pack for your game client. Open PowerShell 7 in the project folder and run the following commands.
