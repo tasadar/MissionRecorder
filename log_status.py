@@ -2,7 +2,6 @@
 import ctypes as C
 from ctypes import wintypes as W
 from pathlib import Path
-from settings import ui
 from socket import ntohs
 import struct, os, subprocess
 from client_source import CLIENTS
@@ -32,10 +31,10 @@ def ensure_logger():
     try:
         if check()!='none':return
         path=Path(os.environ['LOCALAPPDATA'])/'eve-online'/'LogLite.exe'
-        if not path.is_file():return ui('LogLite was not found. Open it from the official launcher.', 'LogLite не найден. Откройте его через официальный лаунчер.')
+        if not path.is_file():return 'LogLite was not found. Open it from the official launcher.'
         subprocess.Popen([str(path)],cwd=path.parent)
     except (OSError,KeyError):
-        return ui('Could not start LogLite. Open it manually.', 'Не удалось запустить LogLite. Откройте его вручную.')
+        return 'Could not start LogLite. Open it manually.'
 
 
 def tcp_rows():
@@ -73,9 +72,9 @@ def check(client=None,source='TQ'):
     except OSError:return 'unknown'
 
 MESSAGES={
- 'connected':(ui('LogLite connected', 'LogLite подключён'),ui('While docked, click Start and return to the game.', 'На станции нажмите «Старт» и вернитесь в игру.')),
- 'waiting':(ui('LogLite is open', 'LogLite открыт'),ui('Waiting for the selected client to connect.', 'Ожидаю подключения выбранного клиента.')),
- 'starting':(ui('LogLite is starting', 'LogLite запущен'),ui('Waiting for LogLite to be ready.', 'Ожидаю готовности LogLite.')),
- 'busy':(ui('LogLite port in use', 'Порт LogLite занят'),ui('Check which application is using port 3273.', 'Проверьте, какое приложение использует порт 3273.')),
- 'none':(ui('LogLite not found', 'LogLite не найден'),ui('Open LogLite from the official launcher.', 'Откройте LogLite через официальный лаунчер.')),
- 'unknown':(ui('Connection check unavailable', 'Проверка недоступна'),ui('Check the LogLite connection manually.', 'Проверьте подключение LogLite вручную.'))}
+ 'connected':('LogLite connected','While docked, click Start and return to the game.'),
+ 'waiting':('LogLite is open','Waiting for the selected client to connect.'),
+ 'starting':('LogLite is starting','Waiting for LogLite to be ready.'),
+ 'busy':('LogLite port in use','Check which application is using port 3273.'),
+ 'none':('LogLite not found','Open LogLite from the official launcher.'),
+ 'unknown':('Connection check unavailable','Check the LogLite connection manually.')}

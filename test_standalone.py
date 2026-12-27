@@ -4,8 +4,6 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 import json, subprocess, sys
 from PIL import Image
-import os
-os.environ['RECORDER_UI']='en'
 import postprocess as q
 
 with TemporaryDirectory() as tmp:

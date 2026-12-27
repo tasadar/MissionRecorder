@@ -1,4 +1,4 @@
-param([ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Run,[ValidateSet('en-US','ru')][string]$Lang='en-US',[ValidateSet('TQ','Eden')][string]$Client,[ValidateSet('en','ru')][string]$UiLanguage)
+param([ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Run,[ValidateSet('en-US','ru')][string]$Lang='en-US',[ValidateSet('TQ','Eden')][string]$Client)
 $ErrorActionPreference='Stop'
 [void][IO.Directory]::CreateDirectory("$PSScriptRoot\Samples")
 . "$PSScriptRoot\Settings.ps1"
@@ -27,4 +27,4 @@ if(!$Run){
 if($Run -match '^(Local|TQ)-' -and $Run -notlike "$prefix-*"){throw "Run $Run conflicts with $Client"}
 if(Test-Path "$PSScriptRoot\Samples\$Run"){throw "Run already exists: $Run"}
 $python=& "$PSScriptRoot\PythonPath.ps1" -Windowed
-Start-Process -FilePath $python -WorkingDirectory $PSScriptRoot -ArgumentList @('record.py',"Samples\$Run",('"'+[Environment]::GetFolderPath('MyDocuments')+'"'),$Lang,$prefix,$(if ($UiLanguage) {$UiLanguage} else {'default'})) -WindowStyle Normal -PassThru
+Start-Process -FilePath $python -WorkingDirectory $PSScriptRoot -ArgumentList @('record.py',"Samples\$Run",('"'+[Environment]::GetFolderPath('MyDocuments')+'"'),$Lang,$prefix) -WindowStyle Normal -PassThru

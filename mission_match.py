@@ -1,6 +1,6 @@
 """Resolve career missions from recorded UI text, without a running server."""
 import json
-from settings import option, ui
+from settings import option
 import re
 import unicodedata
 from pathlib import Path
@@ -69,20 +69,20 @@ def identify(events):
                 titles.add(title)
                 stages.add(TITLES[title])
     if len(agents) != 1:
-        return None, ui('Show one career agent name in the mission window.', 'Покажите имя одного карьерного агента в окне задания.')
+        return None, 'Show one career agent name in the mission window.'
     aid = agents.pop()
     a = AGENTS[aid]
     if normalize(a['system']) not in systems:
-        return None, ui('The agent’s home system was not confirmed.', 'Не удалось подтвердить систему агента.')
+        return None, 'The agent’s home system was not confirmed.'
     if len(stages) != 1 or not titles:
-        return None, ui('Show one full mission title and its stage number.', 'Покажите полный заголовок одного задания с номером этапа.')
+        return None, 'Show one full mission title and its stage number.'
     stage, total = stages.pop()
     chain = CHAINS[a['root']]
     if total != len(chain) or not 1 <= stage <= total:
-        return None, ui('The stage number does not fit the agent’s chain.', 'Номер этапа не соответствует цепочке агента.')
+        return None, 'The stage number does not fit the agent’s chain.'
     m = chain[stage - 1]
     if not titles.issubset(variants(m, 'title')):
-        return None, ui('The title and agent chain disagree.', 'Заголовок не соответствует цепочке агента.')
+        return None, 'The title and agent chain disagree.'
     return identity(m['id'], aid, 'automatic'), None
 
 
@@ -104,7 +104,7 @@ def definition(match):
         return None, 'unmapped'
     path = catalog_path()
     if path is None:
-        return None, ui('No Eden catalog configured. Identification only.', 'Каталог Eden не настроен. Доступно только определение задания.')
+        return None, 'No Eden catalog configured. Identification only.'
     try:
         catalog = json.loads(path.read_text(encoding='utf-8-sig'))
         if catalog.get('build', BUILD) != BUILD:
@@ -130,15 +130,15 @@ def choose():
         for i, item in enumerate(items, 1):
             print(f'  {i:2}  {describe(item)}')
         while True:
-            value = input(ui('Number (Enter to cancel): ', 'Номер (Enter для отмены): ')).strip()
+            value = input('Number (Enter to cancel): ').strip()
             if not value:
-                raise SystemExit(ui('Selection cancelled.', 'Выбор отменён.'))
+                raise SystemExit('Selection cancelled.')
             if value.isdecimal() and 1 <= int(value) <= len(items):
                 return items[int(value)-1]
-            print(ui('Choose a number from the list.', 'Укажите номер из списка.'))
+            print('Choose a number from the list.')
 
-    system = pick(ui('Career system', 'Система'), sorted({a['system'] for a in AGENTS.values()}), str)
+    system = pick('Career system', sorted({a['system'] for a in AGENTS.values()}), str)
     agents = sorted((a for a in AGENTS.values() if a['system'] == system), key=lambda a: a['career'])
-    agent = pick(ui('Career agent', 'Карьерный агент'), agents, lambda a: f"{a['career']} · {a['name']}")
-    mission = pick(ui('Mission','Миссия'), CHAINS[agent['root']], lambda m: f"{m['title']} · {m['id']}")
+    agent = pick('Career agent', agents, lambda a: f"{a['career']} · {a['name']}")
+    mission = pick('Mission', CHAINS[agent['root']], lambda m: f"{m['title']} · {m['id']}")
     return identity(mission['id'], agent['id'])

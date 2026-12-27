@@ -6,7 +6,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-os.environ['RECORDER_UI']='en'
 import mission_match as mm
 import postprocess as q
 

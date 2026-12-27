@@ -2,8 +2,6 @@
 import tempfile, json
 from pathlib import Path
 from unittest.mock import patch
-import os
-os.environ['RECORDER_UI']='en'
 import postprocess as q
 
 with tempfile.TemporaryDirectory() as tmp:

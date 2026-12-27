@@ -1,9 +1,7 @@
-import ctypes as C, time, sys, json, os, shutil, re
+import ctypes as C, time, sys, json, shutil, re
 from ctypes import wintypes as W
 from pathlib import Path
-from settings import LOCAL, ui
-if __name__ == '__main__' and len(sys.argv)>5 and sys.argv[5] in ('en','ru'):
-    os.environ['RECORDER_UI']=sys.argv[5]
+from settings import LOCAL
 from client_source import CLIENTS,PREFIX,LABEL,named_source
 import log_status, postprocess
 import tkinter as tk
@@ -72,8 +70,8 @@ def arm_next():
     client=old_pid
     state='armed'
     show_source()
-    button.config(text=ui('Stop', 'Стоп'),command=stop,bg='#b34446')
-    display(ui('Return to ', 'Вернитесь в ')+LABEL[source],ui('Show notifications for the next mission, or close this window to finish.', 'Для следующей миссии покажите уведомления. Если закончили, закройте окно.'))
+    button.config(text='Stop',command=stop,bg='#b34446')
+    display('Return to '+LABEL[source],'Show notifications for the next mission, or close this window to finish.')
     tick()
 
 def active():
@@ -89,7 +87,7 @@ def overlay_rect(box):
     # Include the frame and title bar, not just Tk's client area.
     rect=W.RECT()
     handle=u.GetAncestor(root.winfo_id(),2)
-    if not u.GetWindowRect(handle,C.byref(rect)):raise OSError(ui('Could not locate the recorder panel', 'Нет координат панели'))
+    if not u.GetWindowRect(handle,C.byref(rect)):raise OSError('Could not locate the recorder panel')
     return (rect.left-box[0],rect.top-box[1],rect.right-box[0],rect.bottom-box[1])
 
 def display(title,body,action=None,command=None):
@@ -110,7 +108,7 @@ def refresh_logger(schedule=True):
         check_logs()
         if client:
             connected=log_status.check(client,source)=='connected'
-            logger.configure(text=LABEL[source]+' · '+out.name+('' if connected else ui(' · LogLite disconnected', ' · Нет связи с LogLite')),
+            logger.configure(text=LABEL[source]+' · '+out.name+('' if connected else ' · LogLite disconnected'),
                              fg='#8edbd7' if connected else '#ffce80')
         return
     if state!='idle':return
@@ -118,11 +116,11 @@ def refresh_logger(schedule=True):
     result=log_status.check(source=source)
     title,body=log_status.MESSAGES[result]
     if shutil.disk_usage(out.parent).free<3*1024**3:
-        display(ui('Free up disk space', 'Освободите место'),ui('Recording requires at least 3 GiB of free space.', 'Для записи нужно не менее 3 ГиБ.'))
+        display('Free up disk space','Recording requires at least 3 GiB of free space.')
     elif result=='connected':
-        display(ui('Click Start while docked', 'Нажмите «Старт» на станции'),'')
+        display('Click Start while docked','')
     elif result=='waiting':
-        display(ui('LogLite is open', 'LogLite открыт'),ui('Waiting for ', 'Ожидаю подключения ')+LABEL[source]+ui(' to connect. Restart the client if it is already open.', '. Если игра уже открыта, перезапустите клиент.'))
+        display('LogLite is open','Waiting for '+LABEL[source]+' to connect. Restart the client if it is already open.')
     else:
         display(title,launch_error if result=='none' and launch_error else body)
 
@@ -136,26 +134,26 @@ def advance():
         show_step()
 def show_step():
     if paused:
-        display(ui('Return to ', 'Вернитесь в ')+LABEL[source],ui('Click the game window to resume recording.', 'Щёлкните в окне игры, чтобы продолжить запись.'))
+        display('Return to '+LABEL[source],'Click the game window to resume recording.')
         return
     if blocked:
-        display(ui('Move the recorder panel', 'Переместите окно'),ui('Drag the title bar to an empty area at the top or to another monitor.', 'Перетащите за заголовок в свободное место сверху или на другой монитор.'))
+        display('Move the recorder panel','Drag the title bar to an empty area at the top or to another monitor.')
         return
     key,title,body=STEPS[guide.pos]
-    if ocr_error:body=ui('OCR unavailable. Check this step manually.', 'OCR недоступен. Проверьте вручную.')
-    display(title,body,ui('Done', 'Сдано') if key=='flight' else (ui('Next', 'Далее') if key!='finish' else None),advance)
+    if ocr_error:body='OCR unavailable. Check this step manually.'
+    display(title,body,'Done' if key=='flight' else ('Next' if key!='finish' else None),advance)
 
 def start():
     global state,begin
     if state!='idle':return
     try:out.mkdir()
     except FileExistsError:
-        display(ui('Recording folder already exists', 'Папка уже занята'),ui('Start a recording with a different name.', 'Запустите запись с новым именем.'));return
+        display('Recording folder already exists','Start a recording with a different name.');return
     reset_capture()
     frames.mkdir()
     state='record'; begin=time.time()
-    button.config(text=ui('Stop', 'Стоп'),command=stop,bg='#b34446')
-    display(ui('Return to ', 'Вернитесь в ')+LABEL[source],ui('Checking the panel position.', 'Проверю расположение панели.'))
+    button.config(text='Stop',command=stop,bg='#b34446')
+    display('Return to '+LABEL[source],'Checking the panel position.')
     tick()
 
 def process_frame(im,box,t):
@@ -225,20 +223,20 @@ def tick():
         if not captured:
             paused=True
             show_step()
-        status.set(ui(f'● {n} frames', f'● {n} кадров') if captured else '')
+        status.set(f'● {n} frames' if captured else '')
         stage='focus' if paused else ('move' if blocked else guide.key)
         if stage!=last_status or (captured and n%20==0):
             if captured:tick.info=dict(dimensions=im.size,brightness=ImageStat.Stat(im.convert('L')).mean[0])
             (out/'status.json').write_text(json.dumps(dict(clientSource=source,run=out.name,pid=client,count=n,time=t,stage=stage,**getattr(tick,'info',{}))))
             last_status=stage
     except Exception as e:
-        display(ui('Recording error', 'Ошибка записи'),type(e).__name__)
+        display('Recording error',type(e).__name__)
     tick_id=root.after(max(10,round(500-(time.time()-t)*1000)),tick)
 
 def copy_path():
     root.clipboard_clear()
     root.clipboard_append(str(out/'loglite.txt'))
-    display(ui('Paste the path into LogLite', 'Вставьте путь в LogLite'),ui('File → Export as text… → Ctrl+V → Save', 'File → Export as text… → Ctrl+V → Сохранить'),ui('Copy path', 'Путь'),copy_path)
+    display('Paste the path into LogLite','File → Export as text… → Ctrl+V → Save','Copy path',copy_path)
 
 def export_stage(stage):
     (out/'status.json').write_text(json.dumps(dict(clientSource=source,run=out.name,pid=client,count=n,time=time.time(),stage=stage,
@@ -248,7 +246,7 @@ def submit_analysis():
     try:
         postprocess.enqueue(out,lang)
     except (OSError,ValueError) as exc:
-        status.set(ui('Queue error · ', 'Сбой очереди · ')+type(exc).__name__)
+        status.set('Queue error · '+type(exc).__name__)
 
 def close_panel():
     if state=='record':
@@ -267,12 +265,12 @@ def wait_export():
     if check_job and check_job.done():
         if check_job.result() and current==previous:
             export_stage('done' if (out/'gamelog.txt').exists() else 'missing-gamelog')
-            status.set(out.name+(' ✓' if (out/'gamelog.txt').exists() else ui(' no GameLog', ' без Gamelog')))
+            status.set(out.name+(' ✓' if (out/'gamelog.txt').exists() else ' no GameLog'))
             submit_analysis()
             arm_next()
             return
         check_job=None
-        display(ui('Check the export', 'Проверьте экспорт'),ui('Export this session from LogLite as a text file.', 'Нужен текстовый LogLite этого сеанса.'),ui('Copy path', 'Путь'),copy_path)
+        display('Check the export','Export this session from LogLite as a text file.','Copy path',copy_path)
     if current and current==previous and not check_job:
         check_job=pool.submit(check_export,path,cap)
     previous=current
@@ -292,9 +290,9 @@ def stop():
                 out.rmdir()
             except OSError:pass
         state='idle'
-        button.config(text=ui('Start', 'Старт'),command=start,bg='#206960')
-        status.set(ui('Ready', 'До старта'))
-        display(ui('Recording stopped', 'Запись остановлена'),ui('Click Start for a new mission.', 'Нажмите «Старт» для новой миссии.'));return
+        button.config(text='Start',command=start,bg='#206960')
+        status.set('Ready')
+        display('Recording stopped','Click Start for a new mission.');return
     state='export'
     show_source()
     end=time.time()
@@ -313,9 +311,9 @@ def stop():
         try:shutil.copyfile(logs[0],out/'gamelog.txt')
         except OSError:pass
     (out/'capture.json').write_text(json.dumps(cap))
-    button.config(text=ui('Close', 'Закрыть'),command=close_panel,bg='#206960')
-    status.set('Gamelog ✓' if (out/'gamelog.txt').exists() else ui('No GameLog', 'Нет Gamelog'))
-    display(ui('Export the LogLite log', 'Сохраните LogLite'),ui('Click Copy path. In LogLite, choose File → Export as text… and paste the path into the file name field.', 'File → Export as text… Нажмите «Путь» и вставьте в имя файла.'),ui('Copy path', 'Путь'),copy_path)
+    button.config(text='Close',command=close_panel,bg='#206960')
+    status.set('Gamelog ✓' if (out/'gamelog.txt').exists() else 'No GameLog')
+    display('Export the LogLite log','Click Copy path. In LogLite, choose File → Export as text… and paste the path into the file name field.','Copy path',copy_path)
     export_stage('export')
     previous=check_job=None
     wait_export()
@@ -340,7 +338,7 @@ if __name__=='__main__':
     root.configure(bg='#16212d')
     heading=tk.StringVar()
     detail=tk.StringVar()
-    status=tk.StringVar(value=ui('Ready', 'До старта'))
+    status=tk.StringVar(value='Ready')
     import tkinter.font as tkfont
     font=tkfont.Font(family='Segoe UI',size=9)
     width=max(380,min(root.winfo_screenwidth()-60,font.measure('0'*47)))
@@ -358,7 +356,7 @@ if __name__=='__main__':
     opts=dict(width=10,pady=1,bd=0,fg='white',font=('Segoe UI',9),cursor='hand2')
     other=tk.Button(root,bg='#334759',**opts)
     other.grid(row=3,column=1,padx=3,pady=5)
-    button=tk.Button(root,text=ui('Start', 'Старт'),command=start,bg='#206960',**opts)
+    button=tk.Button(root,text='Start',command=start,bg='#206960',**opts)
     button.grid(row=3,column=2,padx=7,pady=5)
     root.columnconfigure(0,weight=1,minsize=width-2*(font.measure('0'*10)+28))
     root.columnconfigure(1,minsize=84)
