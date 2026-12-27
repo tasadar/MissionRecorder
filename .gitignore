@@ -34,3 +34,7 @@
 !/settings.py
 !/Settings.ps1
 !/test_missions.py
+!/docs/
+/docs/*
+!/docs/offer.png
+!/docs/flight.png

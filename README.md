@@ -10,6 +10,29 @@ Structured reports help AI coding agents use fewer tokens when investigating bug
 
 The recorder guides you through each step while you control the game. It requires no packet interception, process memory reading, client modification, or gameplay automation.
 
+## Recording a mission
+
+| 1. Capture the offer | 2. Fly the mission |
+| --- | --- |
+| ![Recorder prompting you to show the mission offer and rewards](docs/offer.png) | ![Recorder prompting you to click Done after turning in the mission](docs/flight.png) |
+| Open the offer in EVE so the recorder can read the mission details. | Keep recording through turn-in, then click **Done** to capture the final standings. |
+
+## Sample report — A Friend in Need (4 of 10)
+
+This excerpt comes from a Tranquility recording. The screenshots above use demo data. Times below are relative to the first repair.
+
+**Objective** — Repair the Damaged Vessel with a Civilian Small Remote Armor Repairer.
+
+| Elapsed | GameLog event | Armor restored | Running total |
+| --- | --- | ---: | ---: |
+| 00:00 | First remote repair | 2 HP | 2 HP |
+| 00:09 | Second remote repair | 24 HP | 26 HP |
+| 00:12 | Third remote repair | 24 HP | 50 HP |
+
+**What we checked in Eden** — Could the pilot keep repairing the ship after getting credit for the objective? In our Eden test, the first repair counted toward the objective. The vessel accepted both follow-up repairs and rejected the next attempt once it entered warp.
+
+The recording confirms three repairs on Tranquility. It doesn't establish the exact moment the objective updated or when the vessel began to warp.
+
 ## Installation
 
 Use Windows with PowerShell 7, Windows PowerShell 5.1, Python 3.12 with Tk, LogLite, and the Windows OCR language pack for your game client. Open PowerShell 7 in the project folder and run the following commands.
