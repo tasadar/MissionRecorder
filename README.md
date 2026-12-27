@@ -1,8 +1,14 @@
 # Mission Recorder
 
-Mission Recorder is a Windows app for reviewing EVE Online missions. It matches screenshots with GameLog entries, LogLite events, and text recognized by Windows OCR. Open the timeline in a browser and select an event to see the nearest frame. No web server is required.
+**Mission Recorder** is a Windows app for recording and analyzing EVE Online missions. It combines screenshots, GameLog entries, LogLite events, and text recognized by Windows OCR into a searchable timeline.
 
-The recorder guides you through each step while you control the game.
+With a regular video recording, finding a specific event can mean scanning hours of footage. In Mission Recorder, you can search for the event in your browser and select it to see the nearest screenshot. No web server is required.
+
+We use Mission Recorder to compare missions we've completed on Tranquility with their implementation in Eden. We check NPC spawns, objectives, triggers, rewards, and standings changes to identify discrepancies and verify bug fixes.
+
+Structured reports help AI coding agents use fewer tokens when investigating bugs. For example, if a mission objective fails to update in Eden, an agent can start with the relevant events and screenshots from Tranquility and inspect only the log entries it needs.
+
+The recorder guides you through each step while you control the game. It requires no packet interception, process memory reading, client modification, or gameplay automation.
 
 ## Installation
 
