@@ -12,14 +12,26 @@ STEPS=[
     ('after','Show final standings','Reopen your standings history after turn-in.'),
     ('finish','Click Stop','')]
 def standings_header(words):
-    # Notifications can mention standings changes. Look for the actual table,
-    # including empty histories, with column spacing scaled to the OCR font.
+    # Notifications can mention standings changes. Look for the actual table.
     for date in words:
         if date['text'].casefold() not in ('date','дата'):continue
         h=max(1,date.get('h',14))
         row=[w for w in words if 0<w['x']-date['x']<32*h and abs(w['y']-date['y'])<=h*.6]
         fields=[w['text'].casefold() for w in sorted(row,key=lambda w:w['x'])]
         if fields[:2] in (['change','reason'],['изменение','причина']):return True
+    return False
+
+def empty_standings(words):
+    # A new pilot sees a message below and to the right of the Standings tab.
+    # OCR can return "No" after the rest of the line, so read by position.
+    tabs=[w for w in words if w['text'].casefold()=='standings']
+    for start in words:
+        if start['text'].casefold()!='no':continue
+        x,y,h=start['x'],start['y'],max(1,start.get('h',14))
+        if not any(0<x-tab['x']<60*h and 2*h<y-tab['y']<30*h for tab in tabs):continue
+        row=[w for w in words if 0<w['x']-x<20*h and abs(w['y']-y)<=h*.6]
+        fields=[w['text'].casefold() for w in sorted(row,key=lambda w:w['x'])]
+        if fields[:3]==['standing','changes','from']:return True
     return False
 
 def evidence(words):
@@ -33,7 +45,7 @@ def evidence(words):
         ('agent',r'(?:request mission|запросить задание)'),
         ('done',r'(?:mission completed|задание выполнено|задание завершено)')]:
         if re.search(pattern,text,re.I):flags.add(key)
-    if 'standing' in flags and standings_header(words):flags.add('history')
+    if 'standing' in flags and (standings_header(words) or empty_standings(words)):flags.add('history')
     # A hover label also contains the word 'notifications'. Require a history title
     # or a standalone heading accompanied by dated entries in the same column.
     for w in words:

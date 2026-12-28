@@ -10,6 +10,12 @@ from guide import Guide, STEPS, evidence
 def standings_words(labels):
     return [dict(text=text,x=x,y=100,h=14) for text,x in zip(labels.split(),(10,300,440,530))]
 
+def empty_standings():
+    # OCR may return the first word of the message last.
+    return [dict(text=text,x=x,y=y,h=h) for text,x,y,h in (
+        ('Standings',40,20,14),('standing',490,201,23),('changes',575,200,22),
+        ('from',652,200,17),('No',460,202,17))]
+
 for step in ('before','after'):
     guide=Guide()
     guide.pos=next(i for i,s in enumerate(STEPS) if s[0]==step)
@@ -23,6 +29,17 @@ for step in ('before','after'):
     words[-1]['y']=100
     guide.check(evidence(words),3)
     assert guide.key!=step
+
+    guide=Guide()
+    guide.pos=next(i for i,s in enumerate(STEPS) if s[0]==step)
+    words=empty_standings()
+    guide.check(evidence(words[1:]),4)
+    guide.check(evidence(words[:-1]),5)
+    guide.check(evidence([dict(w,y=300) if w['text']=='changes' else w for w in words]),6)
+    guide.check(evidence([dict(words[0],y=400),*words[1:]]),7)
+    assert guide.key==step
+    guide.check(evidence(words),8)
+    assert guide.key==('offer' if step=='before' else 'finish')
 assert 'history' in evidence(standings_words('Отношения Дата Изменение Причина'))
 
 def export(path,pid):
