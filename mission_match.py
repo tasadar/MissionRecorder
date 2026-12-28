@@ -1,4 +1,4 @@
-"""Resolve career missions from recorded UI text, without a running server."""
+"""Resolve recorded missions without a running server."""
 import json
 from settings import option
 import re
@@ -50,6 +50,16 @@ def identity(mid, aid=None, method='manual'):
 
 
 def identify(events):
+    events = list(events)
+    match, reason = identify_career(events)
+    if match:
+        return match, None
+    import regular
+    match = regular.identify(events)
+    return (match, None) if match else (None, reason)
+
+
+def identify_career(events):
     agents, systems, titles, stages = set(), set(), set(), set()
     for e in events:
         if e.get('source') != 'OCR' or not e.get('frame'):
@@ -102,6 +112,9 @@ def catalog_path():
 def definition(match):
     if not match:
         return None, 'unmapped'
+    if match.get('category') == 'regular':
+        import regular
+        return regular.definition(match)
     path = catalog_path()
     if path is None:
         return None, 'No Eden catalog configured. Identification only.'

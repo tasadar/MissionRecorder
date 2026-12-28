@@ -210,6 +210,7 @@ def waves(events):
 def compare(d,events,observations,waves_,m):
     mission=m['missionId']
     catalog=read(BASE/'career-types.json')
+    catalog.update(m.get('typeNames',{}))
     names=sorted({catalog.get(str(t),str(t)) for w in m.get('waves',[]) for g in w['groups'] for t in g['types']})
     counts=[sum(g['count'] for g in w['groups']) for w in m.get('waves',[])]
     observed=[w['added'] for w in waves_]
@@ -236,7 +237,7 @@ def compare(d,events,observations,waves_,m):
     def item(expected,actual,complete):
         return dict(eden=expected,observed=actual,status=('match' if actual==expected else 'review') if complete else 'insufficient')
     return dict(peakGroup=item(dict(expected) if len(counts)==1 else None,dict(peak),len(counts)==1 and len(peakEvidence)>=2),
-        peakFrames=peakEvidence,missionId=mission,source="Eden career catalog",rooms=[r['roomId'] for r in m.get('rooms',[])],
+        peakFrames=peakEvidence,missionId=mission,source="Eden regular catalog" if m.get('category')=='regular' else "Eden career catalog",rooms=[r['roomId'] for r in m.get('rooms',[])],
         waves=item(counts,observed,bool(observed)),types=item(names,sorted(actors),bool(actors)),
         gates=item(len(m.get('gates',[])),gates,any(e['source']=='LogLite' for e in events)),
         ranges=[g.get('range') for w in m.get('waves',[]) for g in w['groups']],
@@ -246,7 +247,8 @@ def main(d,identity,reason=None):
     from mission_match import definition, identity as manual_identity
     if isinstance(identity,int):
         identity=manual_identity(identity) if identity else None
-    reason=reason or 'No mission selected.'
+    regular=identity and identity.get('category')=='regular'
+    if not identity:reason=reason or 'No mission selected.'
     mission=identity["missionId"] if identity else None
     definition_row,status=definition(identity)
     ev=read(d/'events.json')
@@ -265,6 +267,15 @@ def main(d,identity,reason=None):
     trans=transactions(ev)
     money=rewards(d,ev,read(d/'panels-index.json')['language'],definition_row)
     cmp=compare(d,ev,obs,w,definition_row) if definition_row else {'status':status}
+    if regular:
+        cmp['candidateIds']=identity['candidateIds']
+        resolution=identity.get('resolution',{})
+        if resolution.get('signals'):
+            cmp['matchingEvidence']=resolution['signals']
+        if resolution.get('error'):
+            cmp['matchingError']=resolution['error']
+        if definition_row and not mission:
+            cmp['basis']='Shared definition across compatible variants'
     if mission:cmp['missionId']=mission
     changes=[e for e in ev if e['kind'] in ('icons','baseline')]
     gates=[e for e in ev if e['source']=='LogLite' and 'Gate activated' in e['text']]
@@ -300,7 +311,7 @@ def main(d,identity,reason=None):
         return f"[{t}](play.html#{Path(e['frame']).stem})" if 'frame' in e else t
     lines=[f'# {d.name} · {label(d)} · Mission Recorder','',
         '[Timeline](report.html) · [Recording](play.html) · [Summary](summary.json) · [Movement](movement.json) · [Combat](combat.json)','',
-        '## Career mission','',identity['label'] if identity else 'Review needed. '+reason,'',
+        '## Regular mission' if regular else '## Career mission','',identity['label'] if identity else 'Review needed. '+reason,'',
         '## Observations','',f"Recorded {summary['measured']['frames']} frames. Overview headers matched in {layout['matched']} of {layout['sampled']} samples. HUD speed readings · {len(speed)}.",
         'Input files · '+', '.join(k for k,v in summary['inputs'].items() if v),
         '','### Objectives and gates','']
@@ -332,9 +343,17 @@ def main(d,identity,reason=None):
         lines.append(f"- {link(e)} {e['text']}")
     lines+=[f"- Unparsed combat entries · {len(c['unparsed'])}.",'Visible icons by tab. NPCs may still be present when the count is zero.', *[f"- {link(e)} {e['text']}" for e in changes],
         f"- Increases in target count · {[i['added'] for i in w]}.",'','## Mission catalog comparison','']
-    for k in ('missionId','waves','types','peakGroup','gates','optional','conditions'):
-        if k in cmp:lines.append(f'- {k} — {cmp[k]}')
-    if not definition_row:lines.append(status if mission else 'Select a mission to compare this recording.')
+    if regular:
+        for candidate in resolution.get('candidates',[]):
+            if candidate['id'] not in identity['candidateIds']:continue
+            names=sorted(set(candidate['npcMatches']+candidate['factionNPCs']))
+            lines.append(f"- ID {candidate['id']} · dungeon {candidate['dungeon']} · {candidate['faction']} · "
+                         f"NPC evidence {', '.join(names) or 'unconfirmed'} · "
+                         f"objective {'matched' if candidate['objective'] else 'unconfirmed'} · "
+                         f"{candidate['briefingPhrases']} matching three-word phrases in briefing")
+    for k in ('missionId','candidateIds','matchingEvidence','matchingError','basis','waves','types','peakGroup','gates','optional','conditions'):
+        if cmp.get(k) is not None:lines.append(f'- {k} — {cmp[k]}')
+    if not definition_row:lines.append(status if identity else 'Select a mission to compare this recording.')
     lines+=['','## Limitations and hypotheses','',
         'Standings timestamps show when you viewed the history. Check the original frames for identical entries that may have merged.',
         'Distances are relative to the moving pilot. Spawn coordinates are unknown. Identical NPCs can be hard to track individually. A higher icon count may reflect a change in visibility.',

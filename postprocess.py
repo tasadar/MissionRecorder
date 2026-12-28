@@ -2,7 +2,7 @@
 import argparse, json, os, re, subprocess, sys, tempfile, time
 from datetime import datetime
 from pathlib import Path
-from settings import LOCAL
+from settings import LOCAL, option
 from client_source import source_info,LABEL
 
 BASE=Path(__file__).resolve().parent
@@ -150,13 +150,14 @@ def process(folder,job):
     else:raise TimeoutError('LogLite still writing')
     if not check_export(log,cap):raise ValueError('LogLite PID or time mismatch')
     mark(folder,job,'running',clientSource=source,worker=os.getpid(),stage='events')
-    cmd=['pwsh','-NoProfile','-NonInteractive','-File',str(BASE/'Analyze.ps1'),
+    cmd=[option('RECORDER_PWSH') or 'pwsh','-NoProfile','-NonInteractive','-File',str(BASE/'Analyze.ps1'),
          '-Run',folder.name,'-Lang',job['lang'],'-EventsOnly']
     if job['reportsOnly']:cmd.append('-ReportsOnly')
     if job['manualLayout']:cmd.append('-ManualLayout')
     if not job.get('indexOnly'):
-        subprocess.run(cmd,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
-                       creationflags=subprocess.CREATE_NO_WINDOW|subprocess.BELOW_NORMAL_PRIORITY_CLASS)
+        with (folder/'analysis.log').open('ab') as log:
+            subprocess.run(cmd,check=True,stdout=subprocess.DEVNULL,stderr=log,
+                           creationflags=subprocess.CREATE_NO_WINDOW|subprocess.BELOW_NORMAL_PRIORITY_CLASS)
     mark(folder,job,'running',stage='reports')
     state,identity=finish(folder,source,job.get('indexOnly',False))
     mark(folder,job,state,stage='indexed',identity=identity)

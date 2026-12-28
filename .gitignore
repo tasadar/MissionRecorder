@@ -31,6 +31,8 @@
 !/README.md
 !/career-agents.json
 !/mission_match.py
+!/regular.py
+!/variants.py
 !/settings.py
 !/Settings.ps1
 !/test_missions.py

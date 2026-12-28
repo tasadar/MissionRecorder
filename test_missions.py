@@ -77,3 +77,58 @@ with TemporaryDirectory() as tmp, patch.dict(os.environ, {'RECORDER_MISSIONS':''
     assert not (run/'selection.json').exists()
     assert (base/'INDEX.md').read_text(encoding='utf8').count('<!-- recorder:auto -->') == 1
 print('OK: 1,800 matches, ambiguous input, catalog validation, manual selection and reset')
+
+import regular
+ordinary = [
+    event('Test Flight Objectives'),
+    event('Agent Conversation - Test Pilot | Test Flight', 'dialog'),
+    event('+ Test Flight', 'goals'),
+    dict(event('+ Test Flight', 'goals'), frame='frames/2000.jpg'),
+    event('Next Flight Objectives'),
+    event('Agent Conversation - Test Pilot | Next Flight', 'dialog'),
+]
+with TemporaryDirectory() as tmp, patch.dict(os.environ, {'RECORDER_MISSIONS':'', 'RECORDER_EDEN_ROOT':tmp}), \
+        patch.object(regular, 'lookup', return_value=([10, 11], {100: {'level': 1}})):
+    match, reason = mm.identify(ordinary)
+    assert not reason and match['title'] == 'Test Flight' and match['agentId'] == 100
+    assert match['missionId'] is None and match['candidateIds'] == [10, 11]
+    assert not mm.identify(ordinary[:3])[0]
+    assert not mm.identify(ordinary[1:])[0]
+    assert not mm.identify(ordinary + [dict(event('Agent Conversation - Other | Test Flight', 'dialog'),
+                                            frame='frames/3000.jpg')])[0]
+    path = Path(tmp)/'content'/'Agents'/f'missions-{mm.BUILD}.json'
+    path.parent.mkdir(parents=True)
+    rows = [dict(missionId=i, level=1, waves=[]) for i in [10,11]]
+    def install():
+        path.write_text(json.dumps(dict(build=mm.BUILD, missions=rows)))
+    install()
+    assert mm.definition(match)[0]['missionId'] is None
+    rows[1]['gates'] = [{}]
+    install()
+    assert mm.definition(match)[0] is None
+    rows.pop()
+    install()
+    assert mm.definition(match)[0] is None
+print('OK regular missions, follow-up offers, conflicting agents and shared variants')
+
+from variants import narrow, observations, objective_score, mentions
+
+def variant(mid, **fields):
+    base = dict(id=mid, level=1, factionInBriefing=False, factionNPCs=[],
+                npcMatches=[], objective=True, objectiveSimilarity=1, briefingPhrases=12)
+    return dict(base, **fields)
+
+assert mentions('Blood Raider Covenant', 'Deadspace Blood Raiders Frigate')
+assert not mentions('Unknown', 'unknown contact')
+assert objective_score('Eliminate the ex-employee.', ['eliminate the ex emplouee']) > .88
+assert observations(ordinary + [event('Other Title | hostile pirates', 'dialog')],
+                    'test flight', 'test pilot')[0] == {''}
+assert narrow([variant(1),variant(2)],1)[0] == [1,2]
+assert narrow([variant(1,level=2),variant(2)],1)[0] == [1,2]
+assert narrow([variant(1,briefingPhrases=2),variant(2)],1)[0] == [2]
+assert narrow([variant(1,objectiveSimilarity=.89),variant(2)],1)[0] == [2]
+assert narrow([variant(1,npcMatches=['Drone']),variant(2)],1)[0] == [1]
+assert narrow([variant(1,npcMatches=['Drone']),variant(2,factionInBriefing=True)],1)[0] == [1,2]
+assert narrow([variant(1),variant(2,factionNPCs=['Follower'],factionInBriefing=True),
+               variant(3,factionNPCs=['Follower'],factionInBriefing=True,level=2)],1)[0] == [2]
+print('OK variant evidence, ties, conflicting NPCs and level checks')

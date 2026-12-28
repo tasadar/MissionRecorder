@@ -59,6 +59,7 @@ python -m venv .venv
 
 - For Eden, set `RECORDER_EDEN` to the full executable path and run `.\Start.ps1 -Client Eden`. If you configure both clients, use different executables.
 - To use a different Python environment, set `RECORDER_PYTHON` to the full path to its python.exe. Environment variables set in PowerShell last for the current session.
+- The worker inherits the PowerShell 7 executable from the startup script. For direct Python launches without PowerShell on PATH, set `RECORDER_PWSH` to the full path of pwsh.exe.
 - The panel and reports are in English. Use `-Lang ru` to recognize text from the Russian game client. Some objective and column recognition relies on English text. Check the frames when a result is uncertain.
 
 ## Review a recording
@@ -86,6 +87,14 @@ $run = Read-Host "Recording folder name"
 ### Local settings
 
 To keep your preferences between sessions, create an untracked `recorder.local.json` file next to Start.ps1. Use environment variable names as JSON keys, for example `{"RECORDER_EDEN_ROOT": "D:/Eden"}`. You can also set `RECORDER_TQ`, `RECORDER_EDEN`, `RECORDER_PYTHON` and `RECORDER_MISSIONS` there. Use forward slashes in paths. Environment variables take priority. Keep this file private.
+
+## Match a regular mission
+
+Show the agent conversation, the offer with the Objectives heading and the tracked title for several seconds each. The recorder checks the same title in all three panels and requires two distinct tracker frames. A follow-up offer alone does not replace the tracked mission.
+
+With `RECORDER_EDEN_ROOT` pointing to EpochServer, the recorder reads the adjacent Data/catalog.sqlite in read-only mode. Set `RECORDER_CATALOG` to override its location. Without the database, the report still shows the recorded title and agent. Several IDs may share one title. The report lists candidates and compares only when the compatible definitions in missions-3662168.json agree. Regular missions skip the career pilot audit.
+
+When titles coincide, the recorder compares the agent level, the opposing faction in the conversation and combat log, NPC names, objective text and overlapping three-word phrases from the briefing. It uses client dungeon difficulty when the installed mission has no level. The report lists the IDs supported by each signal. See `identity.resolution` in summary.json for all candidates. Conflicting evidence or indistinguishable variants leave the ID open.
 
 ## Match a career mission
 
