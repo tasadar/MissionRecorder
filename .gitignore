@@ -22,6 +22,8 @@
 !/record.py
 !/requirements.txt
 !/screen.py
+!/share.py
+!/test_share.py
 !/tabs.py
 !/test_cycle.py
 !/test_index.py

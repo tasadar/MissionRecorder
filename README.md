@@ -127,6 +127,14 @@ $run = Read-Host "Recording folder name"
 - Use `-Rematch -AutoMatch` to remove the manual choice and try OCR matching again.
 - Use `-Rematch` on its own to refresh the comparison after configuring a catalog. Manual choices survive reanalysis.
 
+## Share a mission for development
+
+1. Click **Export ZIP** before recording or while the panel is waiting for the next mission. You can also run `python share.py` from the recorder folder without opening EVE. Select a recording and click **Refresh** if analysis is still running.
+2. Select the mission title, agent and NPC names you recognize. Names outside the bundled catalogs use anonymous labels by default. Select only relevant credits and standing changes. To add the mission briefing or objectives, edit the local draft, remove private text and tick the checkbox.
+3. Click **Preview ZIP** and check the complete JSON for personal details, OCR errors and unrelated transactions. Use **Back** to change your selection. **Save ZIP** creates a new local file. Nothing is uploaded. If you choose to contribute, attach only the reviewed ZIP to your issue.
+
+The archive contains just `mission.json`. It includes mission IDs when available, a timeline in milliseconds from recording start, combat and repair observations, hostile icons and ranges, tracker changes, gate activations and reward evidence. The `labels` section maps approved names to anonymous references. Review and legacy recordings can lack an identification. Distances are relative to the pilot. Track numbers are provisional, and nearby events alone cannot confirm a trigger. No images, raw logs or original report files are attached.
+
 ## Privacy
 
 The recorder stores data locally. A LogLite export may include earlier sessions. Screenshots, logs, and reports can contain character names, private messages, wallet details, timestamps, and process IDs. Keep `Samples`, `INDEX.md`, and raw reports private. Delete recordings you no longer need after analysis finishes.

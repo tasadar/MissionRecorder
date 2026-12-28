@@ -17,6 +17,20 @@ launch_error=None
 state='idle'
 tick_id=None
 worker=None
+export_button=None
+
+def export_recording():
+    global tick_id
+    if state not in ('idle','armed'):return
+    import share
+    # Do not start a new capture while the user is reviewing private OCR.
+    if tick_id is not None:
+        root.after_cancel(tick_id)
+        tick_id=None
+    try:
+        share.window(root,out.parent)
+    finally:
+        if state=='armed':tick()
 
 def reset_capture():
     global guide,worker,last_scan,last_stamp,ocr_error,blocked,extra_block,paused,last_status
@@ -91,6 +105,9 @@ def overlay_rect(box):
     return (rect.left-box[0],rect.top-box[1],rect.right-box[0],rect.bottom-box[1])
 
 def display(title,body,action=None,command=None):
+    if export_button is not None:
+        if state in ('idle','armed'):export_button.grid()
+        else:export_button.grid_remove()
     if state=='idle' and len(CLIENTS)==2:
         action='→ Eden' if source=='TQ' else '→ TQ'
         command=switch_source
@@ -350,7 +367,10 @@ if __name__=='__main__':
     header=message_label(heading,('Segoe UI',10,'bold'),'white',0)
     body_label=message_label(detail,font,'#bad0dd',1)
     logger=tk.Label(root,font=('Segoe UI',8),bg='#16212d',anchor='w')
-    logger.grid(row=2,column=0,columnspan=3,padx=14,pady=(2,4),sticky='ew')
+    logger.grid(row=2,column=0,columnspan=2,padx=14,pady=(2,4),sticky='ew')
+    export_button=tk.Button(root,text='Export ZIP',command=export_recording,bg='#334759',fg='white',
+                            font=('Segoe UI',9),bd=0,cursor='hand2')
+    export_button.grid(row=2,column=2,padx=7,sticky='ew')
     tk.Label(root,textvariable=status,font=('Segoe UI',8),bg='#16212d',fg='#8edbd7',anchor='w').grid(row=3,column=0,padx=12,sticky='w')
     root.rowconfigure(1,minsize=font.metrics('linespace')*2+10)
     opts=dict(width=10,pady=1,bd=0,fg='white',font=('Segoe UI',9),cursor='hand2')
