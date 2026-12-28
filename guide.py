@@ -11,18 +11,29 @@ STEPS=[
     ('flight','Complete the mission','Click Done after you turn in the mission.'),
     ('after','Show final standings','Reopen your standings history after turn-in.'),
     ('finish','Click Stop','')]
+def standings_header(words):
+    # Notifications can mention standings changes. Look for the actual table,
+    # including empty histories, with column spacing scaled to the OCR font.
+    for date in words:
+        if date['text'].casefold() not in ('date','дата'):continue
+        h=max(1,date.get('h',14))
+        row=[w for w in words if 0<w['x']-date['x']<32*h and abs(w['y']-date['y'])<=h*.6]
+        fields=[w['text'].casefold() for w in sorted(row,key=lambda w:w['x'])]
+        if fields[:2] in (['change','reason'],['изменение','причина']):return True
+    return False
+
 def evidence(words):
     text=' '.join(b['text'] for b in words)
     flags=set()
     for key,pattern in [
 
         ('standing',r'\b(?:standings|отношения|стендинг)\b'),
-        ('history',r'(?:reason|change|причина|изменение|ship kill|mission completed)'),
         ('rewards',r'\b(?:rewards|granted items|награда|награды|вознаграждение)\b'),
         ('objectives',r'\b(?:objectives|mission briefing|accept|цели|принять|описание задания)\b'),
         ('agent',r'(?:request mission|запросить задание)'),
         ('done',r'(?:mission completed|задание выполнено|задание завершено)')]:
         if re.search(pattern,text,re.I):flags.add(key)
+    if 'standing' in flags and standings_header(words):flags.add('history')
     # A hover label also contains the word 'notifications'. Require a history title
     # or a standalone heading accompanied by dated entries in the same column.
     for w in words:

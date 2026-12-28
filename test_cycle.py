@@ -5,6 +5,25 @@ from pathlib import Path
 from unittest.mock import MagicMock
 from PIL import Image
 import record as r
+from guide import Guide, STEPS, evidence
+
+def standings_words(labels):
+    return [dict(text=text,x=x,y=100,h=14) for text,x in zip(labels.split(),(10,300,440,530))]
+
+for step in ('before','after'):
+    guide=Guide()
+    guide.pos=next(i for i,s in enumerate(STEPS) if s[0]==step)
+    for labels in ('Standings changed','Standings Mission Completed','Standings Change Reason'):
+        guide.check(evidence(standings_words(labels)),1)
+        assert guide.key==step
+    words=standings_words('Standings Date Change Reason')
+    words[-1]['y']+=40
+    guide.check(evidence(words),2)
+    assert guide.key==step
+    words[-1]['y']=100
+    guide.check(evidence(words),3)
+    assert guide.key!=step
+assert 'history' in evidence(standings_words('Отношения Дата Изменение Причина'))
 
 def export(path,pid):
     stamp=datetime.fromtimestamp(r.begin).isoformat()
