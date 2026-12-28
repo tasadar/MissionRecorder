@@ -114,6 +114,20 @@ With `RECORDER_EDEN_ROOT` pointing to EpochServer, the recorder reads the adjace
 
 When titles coincide, the recorder compares the agent level, the opposing faction in the conversation and combat log, NPC names, objective text and overlapping three-word phrases from the briefing. It uses client dungeon difficulty when the installed mission has no level. The report lists the IDs supported by each signal. See `identity.resolution` in summary.json for all candidates. Conflicting evidence or indistinguishable variants leave the ID open.
 
+## Compare regular mission recordings
+
+After identifying a regular mission, the recorder adds **Map and comparison** to the timeline and overview. Open `comparison.html` offline to inspect the tracker, compare ranges since warp exit, and jump to the supporting frames. The catalog map shows the positions in the client data. Range measurements alone cannot establish bearings or spawn coordinates.
+
+An Eden recording uses a completed TQ recording from the same Samples folder when the title, agent ID, level, client build and candidate mission IDs are compatible. Exact mission IDs take priority, followed by the latest capture. Without a reliable reference you still get a single recording report. If the reference becomes available later, rerun the analysis on the Eden recording with `-ReportsOnly`.
+
+- `implementation.md` lists the route, rooms, guard assignments, objectives, rewards, uncertainties and regression checks.
+- `implementation.json` includes the readings, changes in tracker controls, grouped client exceptions and evidence links. Exception summaries exclude raw messages, arguments and stack variables.
+- `comparison.json` records the selected reference, other compatible runs, check results and tracker gaps. Review differences against the linked frames. The route and reward amounts can vary by offer.
+
+The recorder checks for a blank objective independently of mission turn-in. It requires repeated readings of a visible card. Two simultaneous ranges on consecutive frames during a close pass give an estimated separation interval using the range difference and sum, with a margin for rounding and object radii. Duplicate or ambiguous targets are excluded from pair estimates.
+
+These reports stay in the recording folder and can contain private information. The share ZIP excludes them.
+
 ## Match a career mission
 
 Matching runs automatically after the LogLite export and during manual analysis. The bundled directory covers 100 career agents in 20 systems and 180 distinct stages across 20 chains in build 3662168. It contains public NPC identifiers, names, systems, divisions, and stage titles derived from the static NPC, station, solar system, and mission catalogs. English and Russian aliases are used for recognition.
