@@ -34,6 +34,12 @@
 !/career-agents.json
 !/mission_match.py
 !/regular.py
+!/regular_audit.py
+!/mission_evidence.py
+!/mission_scene.py
+!/mission_review.py
+!/mission_review.html
+!/test_mission_review.py
 !/variants.py
 !/settings.py
 !/Settings.ps1

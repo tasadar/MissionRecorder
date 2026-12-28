@@ -109,6 +109,9 @@ def finish(folder,source,index_only=False,selection=None,auto=False):
     if LOCAL.get('localReports') and folder.parents[1] == Path(__file__).resolve().parent:
         from local_reports import prepare
         state,identity=prepare(folder,source,state,identity,index_only)
+    elif not index_only and identity and identity.get('category')=='regular':
+        import regular_audit
+        regular_audit.build(folder,read(folder/'summary.json'),identity)
     publish(folder,identity,state,source)
     return state,identity
 
