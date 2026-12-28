@@ -11,13 +11,19 @@ x,y,width,height,rows=cfg['grid']
 from icon_cache import icon_counts, hostile_rows
 cache=icon_counts(d)
 counts=json.loads(cache.read_text()) if cache.exists() else {}
+from loot import Scan
+scan=Scan(d,height/36)
 for f in sorted((d/'frames').glob('*.jpg')):
-    if f.stem in counts:continue
+    scan.frames.append(f.stem)
+    if f.stem in counts and f.stem in scan.seen:continue
     with Image.open(f) as im:
         if list(im.size)!=cfg['size']:continue
+        if f.stem not in scan.seen:scan.inspect(im,f.stem)
+        if f.stem in counts:continue
         strip=np.asarray(im.crop((x,y,x+width,y+height*rows)),dtype='int16')
         counts[f.stem]=int(hostile_rows(strip,rows).sum())
 cache.write_text(json.dumps(counts))
+scan.finish()
 changes=[]
 current=0
 data=sorted(counts.items())

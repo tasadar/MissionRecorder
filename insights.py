@@ -7,6 +7,7 @@ from collections import Counter,defaultdict
 from pathlib import Path
 from PIL import Image
 import numpy as np
+import warp
 
 def ref(e):return {k:e[k] for k in ('time','frame','crop') if k in e}
 def seconds(e):return datetime.fromisoformat(e['time']).timestamp()
@@ -253,7 +254,8 @@ def main(d,identity,reason=None):
     definition_row,status=definition(identity)
     ev=read(d/'events.json')
     layout=read(d/'layout.json')
-    obs=overview(d,ev,layout,read(d/'panels-index.json')['language'])
+    lang=read(d/'panels-index.json')['language']
+    obs=overview(d,ev,layout,lang)
     speed=[]
     for e in ev:
         if e['kind']=='speed':
@@ -303,8 +305,15 @@ def main(d,identity,reason=None):
           views=[e for e in ev if e['kind'] in ('view','gap')],visibleChanges=changes,standings=trans,rewards=money),
         derived=dict(combat=c,trackerWaves=w,comparison=cmp,tracks=len(set(o['track'] for o in obs)),speedSamples=len(speed)),
         hypotheses=hypotheses)
+    loot=[e for e in ev if e['source']=='Loot']
+    from loot import by_ship,by_source
+    summary['measured']['loot']=loot
+    summary['derived']['lootByShip']=by_ship(loot)
+    summary['derived']['lootBySource']=by_source(loot)
+    arrivals=warp.measurements(ev,obs,speed,sorted(int(f.stem) for f in (d/'frames').glob('*.jpg')),d,layout,lang)
+    summary['measured']['warpIns']=arrivals
     write(d/'summary.json',summary)
-    write(d/'movement.json',dict(pilot=speed,objects=obs))
+    write(d/'movement.json',dict(pilot=speed,objects=obs,warpIns=arrivals))
     write(d/'combat.json',[e for e in ev if e['kind']=='combat'])
     def link(e):
         t=e['time'][11:19]
@@ -317,6 +326,8 @@ def main(d,identity,reason=None):
         '','### Objectives and gates','']
     for e in ev:
         if e in gates or e['kind'] in ('objective','view','gap'):lines.append(f"- {link(e)} {e['text']}")
+    if arrivals:
+        lines+=['','### Warp-in ranges','',*warp.report(arrivals,link)]
     lines+=['','### Standings and rewards','',f"Found {len(money['bounty'])} bounty entries totaling {money['bountyISK']} ISK. Verify payouts separately from the agent offer."]
     if not trans['history']:lines.append('No readable standings entries for the recording date.')
     for e in money['credits']:lines.append(f"- {link(e)} Credit notification · +{e['isk']} ISK. Verify the reason for the credit.")
@@ -354,6 +365,14 @@ def main(d,identity,reason=None):
     for k in ('missionId','candidateIds','matchingEvidence','matchingError','basis','waves','types','peakGroup','gates','optional','conditions'):
         if cmp.get(k) is not None:lines.append(f'- {k} — {cmp[k]}')
     if not definition_row:lines.append(status if identity else 'Select a mission to compare this recording.')
+    lines+=['','## Loot by source','',
+        'Visible contents per opening. Names can be expanded from the offer or catalog. Reopening a source can repeat items.']
+    lines+=[f"- {link(e)} {e['text']}" for e in loot] or ['No recognized loot windows.']
+    if summary['derived']['lootBySource']:
+        lines+=['','Totals across readable openings, excluding rows marked for review','']
+        for ship,group in summary['derived']['lootBySource'].items():
+            units=', '.join(f'{name} ×{count}' for name,count in group['units'].items())
+            lines.append(f"- {ship} ({group['openings']}): {units or 'empty'}")
     lines+=['','## Limitations and hypotheses','',
         'Standings timestamps show when you viewed the history. Check the original frames for identical entries that may have merged.',
         'Distances are relative to the moving pilot. Spawn coordinates are unknown. Identical NPCs can be hard to track individually. A higher icon count may reflect a change in visibility.',

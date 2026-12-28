@@ -55,6 +55,24 @@ python -m venv .venv
 5. Turn in the mission, click **Done**, and show your updated standings. Click **Stop**, then **Copy path**. In LogLite, choose **File → Export as text**, paste the path into the file name field, and save.
 6. Wait for the recorder to verify the export. Close the panel when you are finished, or follow the prompts to record the next mission.
 
+### Warp-in ranges
+
+Keep Overview visible during arrival. **Warp-in ranges** in `overview.md` and `report.html` links to the first three frames within two seconds of LogLite's `StopWarpIndication`. The next gate activation ends the window immediately. A stop after an acceleration gate is marked `gate`. Other unnamed stops are marked `siteCandidate`. Check the mission and pocket before comparing TQ with Eden. Named travel destinations are skipped.
+
+Only Overview distances in metres and kilometres are measured. AU rows are excluded. Compare the same objects at similar delays and pilot speeds. A displayed zero can mean contact with the gate. Ranges alone cannot determine direction or spawn coordinates. Missing readings can reflect OCR errors or a hidden tab.
+
+`summary.json` stores separate frames in `measured.warpIns`, also available as `movement.json` → `warpIns`. Run the full analysis for older recordings to sample the extra frames. Reports-only mode uses existing OCR.
+
+### Loot from wrecks, warehouses and containers
+
+Select the loot source and open it in the English inventory icon view. Leave the inventory tree, Selected Item panel, item labels, stack numbers and **Loot All** visible for a second before taking the items. The analyzer searches every saved frame, including frames between regular OCR samples. It was tested with the blue inventory theme at 3840 × 2160. Different themes, UI scaling, hidden panels and list view can prevent detection.
+
+Use the **Loot** timeline filter or **Loot by source** in the summary to check the original frame. Each entry describes one continuous opening. A second opening of the same object can repeat items. The observations show visible contents. Transfers to cargo are unverified. A question mark indicates missing evidence. Check rows marked **review** for an uncertain source, unreadable quantities, ambiguous names or missing stacks. A missing observation does not establish an empty wreck.
+
+Each recording stores `sourceType`, `sourceName` and items in `loot.json`. Shortened names are expanded from a unique matching mission offer item or local catalog entry. The original label and evidence are retained as `ocrLabel` and `nameSource`. The catalog is optional. Set `RECORDER_CATALOG` to an Eden catalog SQLite file for read-only lookup.
+
+In `summary.json`, see `measured.loot` for frame references, `derived.lootBySource` for totals across readable openings and `derived.lootByShip` for wrecks only. Rows marked for review are excluded. Rebuild an older calibrated recording with `./Analyze.ps1 -Run TQ-009 -ReportsOnly`, substituting its folder name. The first run scans saved frames for loot even when panel OCR is cached.
+
 ### Client and language settings
 
 - For Eden, set `RECORDER_EDEN` to the full executable path and run `.\Start.ps1 -Client Eden`. If you configure both clients, use different executables.

@@ -17,7 +17,12 @@ def labels(words):
         for b in row:
             for k,pat in [('name','name|имя|назван'),('type','t[yu][pe]e|тип'),('velocity','vel|скорост'),('angular','ang|углов')]:
                 if re.match(pat,b['text'],re.I):heads[k]=b['x']
-        if 'name' in heads and len(heads)>=3:return heads,w['y']
+        # A scanner also has Name and Distance. Prefer a titled Overview,
+        # including narrow layouts where only two columns are visible.
+        titled=any(re.fullmatch('overview|обзор',b['text'],re.I)
+                   and abs(b['x']-w['x'])<160 and 30<w['y']-b['y']<180 for b in words)
+        if 'name' in heads and (titled or len(heads)>=3 and heads['name']>heads['distance']):
+            return heads,w['y']
 def calibrate(d,files,lang):
     out=d/'calibration';out.mkdir(exist_ok=True)
     # Samples from different parts of the flight. Reserve screen space below for undocked windows.

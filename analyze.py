@@ -40,14 +40,10 @@ for line in lines('gamelog.txt'):
         elif hit:fields.update(actor=hit[3],direction=hit[2],amount=hit[1],outcome='hit')
         elif miss:fields.update(actor=miss[1] or miss[2],direction='from' if miss[1] else 'to',amount='0',outcome='miss')
     add(t,'GameLog',kind,msg,**fields)
-for line in lines('loglite.txt'):
-    x=line.split('\t',7)
-    if len(x)<8 or capture and x[2]!=str(capture['pid']):continue
-    try:t=datetime.fromisoformat(x[1]).timestamp()
-    except ValueError:continue
-    msg=x[-1]
+from warp import log_rows
+for t,category,msg in log_rows(d/'loglite.txt',capture):
     if re.match(r'Acceleration Gate activated|already targeted by|StopWarpIndication|Adding ballpark|Docking |GameUI::OnDisconnect',msg):
-        add(t,'LogLite',x[6],msg[:180])
+        add(t,'LogLite',category,msg[:180])
     elif msg.startswith('EXCEPTION #'):add(t,'LogLite','exception',msg.split(' logged')[0][:30])
 tabfile=d/'tabs.json'
 spans=json.loads(tabfile.read_text(encoding='utf8'))['spans'] if tabfile.exists() else []
@@ -101,6 +97,9 @@ if spans:
 elif (d/'changes.json').exists():
     for item in json.loads((d/'changes.json').read_text()):
         add(item['stamp']/1000,'Overview','icons','Visible red icons · '+str(item['count']),count=item['count'])
+from loot import extract,describe
+for row in extract(d,events):
+    add(row['stamp']/1000,'Loot',row['sourceType'] or 'unknown',describe(row),**row)
 events.sort(key=lambda e:e['time'])
 (d/'events.json').write_text(json.dumps(events,ensure_ascii=False,indent=1),encoding='utf8')
 page="""<!doctype html><html lang="en"><meta charset=utf-8><title>Eden • Mission report</title>
@@ -108,6 +107,7 @@ page="""<!doctype html><html lang="en"><meta charset=utf-8><title>Eden • Missi
 <h1>Mission timeline</h1><header><input placeholder="Search events" oninput="filterRows()" id="q">
 <label><input type=checkbox checked onchange="filterRows()" id="GameLog">GameLog</label>
 <label><input type=checkbox checked onchange="filterRows()" id="LogLite">LogLite</label>
+<label><input type=checkbox checked onchange="filterRows()" id="Loot">Loot</label>
 <label><input type=checkbox checked onchange="filterRows()" id="Tracker">Objectives (OCR)</label><label><input type=checkbox checked onchange="filterRows()" id="Overview">Overview</label><label><input type=checkbox onchange="filterRows()" id="OCR">OCR</label>
 </header><table>"""
 for e in events:
