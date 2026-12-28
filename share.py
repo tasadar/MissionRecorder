@@ -49,7 +49,7 @@ def build(folder, filter_personal=False):
         mission.update(numbers(s['derived'].get('comparison',{}), 'missionId'))
     mission['candidateIds'] = [v for v in ident.get('candidateIds', []) if type(v) is int]
     privacy = dict(personalDataFiltered=filter_personal,
-                   notice=('Personal data filter applied. Unknown names are pseudonyms. Free text and standing snapshots omitted.'
+                   notice=('Personal data filter applied. Unrecognized names and OCR panels are hidden outside standings. Standings are included in full.'
                            if filter_personal else 'Unfiltered. OCR and names may contain personal information.'),
                    hiddenNames=0, omittedTextFields=0, omittedSnapshots=0)
     data = dict(format='mission-observations-v2', privacy=privacy, client=next(iter(sources), 'unknown'),
@@ -153,23 +153,13 @@ def build(folder, filter_personal=False):
     for i, row in enumerate(standings.get('history', [])):
         value = str(row.get('change')).replace(',', '.')
         if re.fullmatch(r'[+-]?\d+\.\d+', value):
-            reason = next((r for r in ('Mission Completed','Ship Kill') if r in row.get('reason','')), 'other')
-            if row.get('reason') and row['reason'] != reason:
-                if filter_personal:
-                    privacy['omittedTextFields'] += 1
-                else:
-                    reason = row['reason']
-            observations[f'history-{i+1}'] = dict(entity=label(row.get('entity')), change=float(value),
-                                                   reason=reason, ms=elapsed(row))
+            observations[f'history-{i+1}'] = dict(entity=row.get('entity'), change=float(value),
+                                                   reason=row.get('reason') or 'other', ms=elapsed(row))
     for i, row in enumerate(standings.get('displayChanges', [])):
         if row.get('displayDelta'):
-            observations[f'standing-{i+1}'] = dict(entity=label(row.get('entity')), **numbers(row,'before after displayDelta'))
-    snapshots = standings.get('snapshots', [])
-    if filter_personal:
-        privacy['omittedSnapshots'] = len(snapshots)
-    else:
-        for i, row in enumerate(snapshots):
-            observations[f'snapshot-{i+1}'] = dict(ms=elapsed(row), values=row.get('values', {}))
+            observations[f'standing-{i+1}'] = dict(entity=row.get('entity'), **numbers(row,'before after displayDelta'))
+    for i, row in enumerate(standings.get('snapshots', [])):
+        observations[f'snapshot-{i+1}'] = dict(ms=elapsed(row), values=row.get('values', {}))
 
     # Prefer the longest matching panel for each kind to avoid repeated OCR frames.
     title = (ident.get('title') or mission.get('title','')).split(' (')[0].casefold()
@@ -242,9 +232,9 @@ def window(parent=None, samples=BASE/'Samples'):
         output.configure(state='normal')
         output.delete('1.0','end')
         output.configure(state='disabled')
-        warning.set('Filter on. Unrecognized names, free text and standing snapshots are hidden. '
-                    'Amounts and standing changes remain visible.' if filtered.get() else
-                    'Filter off. Names, OCR text, payments and standings may contain private information. '
+        warning.set('Filter on. Unrecognized names and OCR panels are hidden outside standings. '
+                    'Amounts and full standings remain visible.' if filtered.get() else
+                    'Filter off. Names, OCR text, and payments may contain private information. '
                     'Check the preview before sharing.')
         if not picker.get():
             info.set('No recordings found. Refresh after recording.')

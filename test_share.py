@@ -41,24 +41,28 @@ with TemporaryDirectory() as root:
                    measured=dict(loot=[dict(row,ship=secret,items=[dict(label=secret,quantity=2)])],
                                  rewards=dict(offerEvidence=[dict(row,raw=secret,iskInReadingOrder=[42,secret],
                    items=[dict(name=secret,qty=3)])],credits=[dict(row,isk=98765)]),
-                   standings=dict(snapshots=[dict(row,values={secret:'1.0'})],history=[dict(row,entity=secret,reason=secret,change='+0.1')])),
+                   standings=dict(snapshots=[dict(row,values={'Agent':'1.0'})],
+                                  displayChanges=[dict(entity='Agent',before=1,after=1.1,displayDelta=0.1)],
+                                  history=[dict(row,entity='Agent',reason='Mission Completed - Test',change='+0.1')])),
                    hypotheses=[dict(row,nearby=[row])])
     put('summary',summary)
     full = share.build(run)
     assert full['privacy']['personalDataFiltered'] is False
     assert secret in full['missionText']['dialog'] and secret in full['labels'].values()
     assert full['mission']['title']=='Mission title'
-    assert full['observations']['snapshot-1']['values'][secret]=='1.0'
+    assert full['observations']['snapshot-1']['values']['Agent']=='1.0'
     assert full['observations']['credit-1']['isk']==98765
-    assert full['observations']['history-1']['reason']==secret
+    assert full['observations']['history-1']['reason']=='Mission Completed - Test'
     data = share.build(run,True)
     assert data['privacy']['personalDataFiltered'] is True
-    assert data['privacy']['hiddenNames']==1 and data['privacy']['omittedSnapshots']==1
-    assert data['privacy']['omittedTextFields']==4
+    assert data['privacy']['hiddenNames']==1 and data['privacy']['omittedSnapshots']==0
+    assert data['privacy']['omittedTextFields']==3
     assert data['timeline']==full['timeline']
     assert data['observations']['credit-1']['isk']==98765
     assert data['observations']['history-1']['change']==0.1
-    assert data['observations']['history-1']['reason']=='other'
+    assert data['observations']==full['observations']
+    assert data['observations']['history-1']['entity']=='Agent'
+    assert data['observations']['standing-1']['entity']=='Agent'
     text = share.preview(data)
     for forbidden in (secret,'2026-01','91371','Mission title','TQ-001','frame','crop'):
         assert forbidden not in text, forbidden
