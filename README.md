@@ -130,10 +130,10 @@ $run = Read-Host "Recording folder name"
 ## Share a mission for development
 
 1. Click **Export ZIP** before recording or while the panel is waiting for the next mission. You can also run `python share.py` from the recorder folder without opening EVE. Select a recording and click **Refresh** if analysis is still running.
-2. Select the mission title, agent and NPC names you recognize. Names outside the bundled catalogs use anonymous labels by default. Select only relevant credits and standing changes. To add the mission briefing or objectives, edit the local draft, remove private text and tick the checkbox.
-3. Click **Preview ZIP** and check the complete JSON for personal details, OCR errors and unrelated transactions. Use **Back** to change your selection. **Save ZIP** creates a new local file. Nothing is uploaded. If you choose to contribute, attach only the reviewed ZIP to your issue.
+2. The preview includes mission data automatically. With **Filter personal data** unchecked (the default), recognized names, matching OCR panels, credit notifications and standings can contain private information. Check the preview before sharing.
+3. Check **Filter personal data** to replace names outside the bundled catalogs with anonymous references and omit free text and standing snapshots. This can hide NPC and mission names too. Numeric rewards, credit amounts, standing changes and mission IDs remain visible. Review the updated preview and click **Save ZIP**. Nothing is uploaded automatically.
 
-The archive contains just `mission.json`. It includes mission IDs when available, a timeline in milliseconds from recording start, combat and repair observations, hostile icons and ranges, tracker changes, gate activations and reward evidence. The `labels` section maps approved names to anonymous references. Review and legacy recordings can lack an identification. Distances are relative to the pilot. Track numbers are provisional, and nearby events alone cannot confirm a trigger. No images, raw logs or original report files are attached.
+The only file is `mission.json`. Its `privacy.personalDataFiltered` flag records the setting even when nothing was removed. The notice and counts describe the omissions. The timeline uses milliseconds from capture start. It includes combat, repairs, hostile icons, ranges, tracker changes, gate activations, rewards and wreck contents when available. The `labels` map resolves entity references in unfiltered exports. All observations are unverified. Payments can be unrelated, distances are relative to the pilot, tracks are provisional and timing alone cannot confirm a trigger. Neither mode attaches screenshots, raw log files or original reports.
 
 ## Privacy
 

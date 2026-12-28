@@ -27,7 +27,7 @@ def amount(value):
         return int(re.sub(r'\D', '', text))
 
 
-def build(folder):
+def build(folder, filter_personal=False):
     status = folder/'analysis.json'
     job = read(status) if status.exists() else {}
     state = job['state'] if status.exists() else 'legacy'
@@ -48,14 +48,17 @@ def build(folder):
     if state == 'legacy' and not ident:
         mission.update(numbers(s['derived'].get('comparison',{}), 'missionId'))
     mission['candidateIds'] = [v for v in ident.get('candidateIds', []) if type(v) is int]
-    data = dict(format='mission-observations-v1', client=next(iter(sources), 'unknown'),
-                analysis=state, mission=mission, labels={}, timeline=[],
+    privacy = dict(personalDataFiltered=filter_personal,
+                   notice=('Personal data filter applied. Unknown names are pseudonyms. Free text and standing snapshots omitted.'
+                           if filter_personal else 'Unfiltered. OCR and names may contain personal information.'),
+                   hiddenNames=0, omittedTextFields=0, omittedSnapshots=0)
+    data = dict(format='mission-observations-v2', privacy=privacy, client=next(iter(sources), 'unknown'),
+                analysis=state, mission=mission, labels={}, observations={}, timeline=[],
+                evidenceStatus='Unverified observations. OCR errors and unrelated transactions are possible.',
                 limitations=['Times are milliseconds from capture start. Ranges are relative to the pilot.',
                              'Overview tracks are provisional within each segment. Icons do not prove kills.',
                              'Offers are OCR observations in reading order. Credits and standings may be unrelated.',
                              'Nearby events are possible triggers only.'])
-    # Only bundled public names are automatic. Untrusted OCR stays outside the payload.
-    choices = {}
     known = set(read(BASE/'career-types.json').values()) | set(read(BASE/'career-rewards.json').values())
     names = {}
 
@@ -67,7 +70,10 @@ def build(folder):
         if value not in names:
             key = f'entity-{len(names)+1}'
             names[value] = key
-            choices[key] = value
+            if filter_personal:
+                privacy['hiddenNames'] += 1
+            else:
+                data['labels'][key] = value
         return names[value]
 
     mid = mission.get('missionId')
@@ -79,7 +85,10 @@ def build(folder):
         mission.update(agent=agent['name'], system=agent['system'])
     for key in ('title', 'agent', 'system'):
         if key not in mission and isinstance(ident.get(key), str):
-            choices[key] = ident[key]
+            if filter_personal:
+                privacy['omittedTextFields'] += 1
+            else:
+                mission[key] = ident[key]
 
     def elapsed(row):
         return round((datetime.fromisoformat(row['time']).timestamp() - cap['start'])*1000)
@@ -97,7 +106,7 @@ def build(folder):
                                  ('repairDirection', ('to','from')), ('layer', ('armor','shield'))]:
                 if row.get(key) in allowed:
                     fields[key] = row[key]
-            for key in ('actor','target','counterpart'):
+            for key in ('actor','target','counterpart','module'):
                 if key in row:
                     fields[key] = label(row[key])
             emit(row, 'combat', amount=amount(row.get('amount')), hp=amount(row.get('hp')), **fields)
@@ -121,7 +130,12 @@ def build(folder):
         emit(row, 'pilot', **numbers(row,'mps'))
     for row in movement['objects']:
         if row.get('red') is True:
-            emit(row, 'hostileIcon', type=label(row.get('type')), **numbers(row,'track segment rangeM'))
+            emit(row, 'hostileIcon', type=label(row.get('type')), name=label(row.get('name')),
+                 **numbers(row,'track segment rangeM'))
+    for row in measured.get('loot', []):
+        items = [dict(item=label(item.get('label')), **numbers(item,'quantity')) for item in row.get('items', [])]
+        emit(row, 'wreckLoot', ship=label(row.get('ship')), items=items,
+             review=bool(row.get('review')), **numbers(row,'stacks'))
     rewards = measured.get('rewards', {})
     for row in rewards.get('offerEvidence', []):
         items = [dict(item=label(i.get('name')), **numbers(i,'qty')) for i in row.get('items', [])]
@@ -131,33 +145,50 @@ def build(folder):
     for row in rewards.get('bounty', []):
         emit(row, 'bounty', **numbers(row,'isk'))
     data['timeline'].sort(key=lambda e:e['ms'])
-    # Keep potentially unrelated financial and standing observations opt-in.
-    optional = {}
+    observations = data['observations']
     for i, row in enumerate(rewards.get('credits', [])):
         if type(row.get('isk')) is int:
-            optional[f'credit-{i+1}'] = dict(isk=row['isk'], ms=elapsed(row))
+            observations[f'credit-{i+1}'] = dict(isk=row['isk'], ms=elapsed(row))
     standings = measured.get('standings', {})
     for i, row in enumerate(standings.get('history', [])):
         value = str(row.get('change')).replace(',', '.')
         if re.fullmatch(r'[+-]?\d+\.\d+', value):
             reason = next((r for r in ('Mission Completed','Ship Kill') if r in row.get('reason','')), 'other')
-            optional[f'history-{i+1}'] = dict(entity=label(row.get('entity')), change=float(value), reason=reason)
+            if row.get('reason') and row['reason'] != reason:
+                if filter_personal:
+                    privacy['omittedTextFields'] += 1
+                else:
+                    reason = row['reason']
+            observations[f'history-{i+1}'] = dict(entity=label(row.get('entity')), change=float(value),
+                                                   reason=reason, ms=elapsed(row))
     for i, row in enumerate(standings.get('displayChanges', [])):
         if row.get('displayDelta'):
-            optional[f'standing-{i+1}'] = dict(entity=label(row.get('entity')), **numbers(row,'before after displayDelta'))
-    # Local draft only. The user must edit and explicitly include any briefing.
+            observations[f'standing-{i+1}'] = dict(entity=label(row.get('entity')), **numbers(row,'before after displayDelta'))
+    snapshots = standings.get('snapshots', [])
+    if filter_personal:
+        privacy['omittedSnapshots'] = len(snapshots)
+    else:
+        for i, row in enumerate(snapshots):
+            observations[f'snapshot-{i+1}'] = dict(ms=elapsed(row), values=row.get('values', {}))
+
+    # Prefer the longest matching panel for each kind to avoid repeated OCR frames.
     title = (ident.get('title') or mission.get('title','')).split(' (')[0].casefold()
-    draft = max((e['text'] for e in events if title and e.get('kind') == 'dialog'
-                 and e.get('source') == 'OCR' and title in e['text'].casefold()), key=len, default='')
-    return data, choices, optional, draft
+    panels = {}
+    for row in events:
+        kind = row.get('kind')
+        text = row.get('text','')
+        if (row.get('source') == 'OCR' and kind in ('dialog','offer','goals')
+                and title and title in text.casefold() and len(text)>len(panels.get(kind,''))):
+            panels[kind] = text
+    if filter_personal:
+        privacy['omittedTextFields'] += len(panels)
+    else:
+        data['missionText'] = panels
+    return data
 
 
-def preview(data, choices, optional, selected, notes=''):
-    payload = dict(data, labels={k:v for k,v in choices.items() if k in selected},
-                   observations={k:v for k,v in optional.items() if k in selected})
-    if notes.strip():
-        payload['reviewedNotes'] = notes.strip()
-    return json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False)
+def preview(data):
+    return json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False)
 
 
 def save(path, text):
@@ -193,49 +224,28 @@ def window(parent=None, samples=BASE/'Samples'):
     picker.pack(side='left', padx=8)
     info = tk.StringVar()
     ttk.Label(main, textvariable=info,wraplength=600).pack(anchor='w', pady=8)
-    body = ttk.Frame(main)
-    body.pack(fill='both', expand=True)
-    edit = ttk.Frame(body)
-    review = ttk.Frame(body)
-    for page in (edit,review):
-        page.grid(row=0,column=0,sticky='nsew')
-    body.columnconfigure(0,weight=1)
-    body.rowconfigure(0,weight=1)
-    ttk.Label(edit, text='Optional details · click only verified mission names, NPCs, items and relevant transactions.').pack(anchor='w')
-    ttk.Label(edit, text='Unselected names stay anonymous. Check for player names, messages and unrelated payments.').pack(anchor='w')
-    box = ttk.Frame(edit)
-    box.pack(fill='both', expand=True, pady=8)
-    options = tk.Listbox(box, selectmode='multiple', exportselection=False, height=8)
-    scroll = ttk.Scrollbar(box, command=options.yview)
-    options.configure(yscrollcommand=scroll.set)
-    scroll.pack(side='right',fill='y')
-    options.pack(fill='both',expand=True)
-    include = tk.BooleanVar(win,False)
-    ttk.Checkbutton(edit, text='Include the edited briefing and objectives below · remove private OCR text first',
-                    variable=include).pack(anchor='w')
-    notes = ScrolledText(edit, height=7, wrap='word')
-    notes.pack(fill='both',expand=True,pady=6)
-    ttk.Label(review,text='Exact contents of mission.json · check for personal information before saving.').pack(anchor='w')
-    output = ScrolledText(review, wrap='word',state='disabled')
+    filtered = tk.BooleanVar(win,False)
+    warning = tk.StringVar()
+    ttk.Checkbutton(main,text='Filter personal data',variable=filtered,
+                    command=lambda: load()).pack(anchor='w')
+    ttk.Label(main,textvariable=warning,wraplength=600).pack(anchor='w',pady=6)
+    output = ScrolledText(main, wrap='word',state='disabled')
     output.pack(fill='both',expand=True,pady=6)
     bottom = ttk.Frame(main)
     bottom.pack(fill='x')
-    ttk.Label(bottom,text='Local ZIP only. No screenshots, raw files or automatic upload.').pack(side='left')
+    ttk.Label(bottom,text='Preview of mission.json · local ZIP only · no automatic upload').pack(side='left')
     current = {}
-
-    def back():
-        edit.tkraise()
-        picker.configure(state='readonly')
-        refresh_button.configure(state='normal')
-        action.configure(text='Preview ZIP',command=show_preview)
-        change.pack_forget()
 
     def load(event=None):
         current.clear()
-        options.delete(0,'end')
-        notes.delete('1.0','end')
-        include.set(False)
         action.configure(state='disabled')
+        output.configure(state='normal')
+        output.delete('1.0','end')
+        output.configure(state='disabled')
+        warning.set('Filter on. Unrecognized names, free text and standing snapshots are hidden. '
+                    'Amounts and standing changes remain visible.' if filtered.get() else
+                    'Filter off. Names, OCR text, payments and standings may contain private information. '
+                    'Check the preview before sharing.')
         if not picker.get():
             info.set('No recordings found. Refresh after recording.')
             return
@@ -245,14 +255,15 @@ def window(parent=None, samples=BASE/'Samples'):
             if status.exists() and read(status)['state'] in ('queued','running'):
                 info.set('Analysis in progress. Click Refresh when it finishes.')
                 return
-            data, choices, optional, draft = build(folder)
-            keys = list(choices)+list(optional)
-            for key, value in {**choices,**optional}.items():
-                options.insert('end', f'{key}   {json.dumps(value,ensure_ascii=False)}')
-            notes.insert('1.0',draft)
-            current.update(data=data,choices=choices,optional=optional,keys=keys)
+            data = build(folder,filtered.get())
+            text = preview(data)
+            output.configure(state='normal')
+            output.insert('1.0',text)
+            output.configure(state='disabled')
+            output.yview_moveto(0)
+            current.update(data=data,text=text)
             info.set(f"{data['client']} · {data['analysis']} · {len(data['timeline'])} observations · "
-                     + (data['mission'].get('title') or choices.get('title','Unidentified mission')))
+                     + data['mission'].get('title','Mission '+str(data['mission'].get('missionId') or 'unknown')))
             action.configure(state='normal')
         except (OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError):
             info.set('Report unavailable. Refresh after analysis or check the recording files.')
@@ -264,22 +275,6 @@ def window(parent=None, samples=BASE/'Samples'):
         if picker.get() not in values:
             picker.set(values[0] if values else '')
         load()
-
-    def show_preview():
-        selected = {current['keys'][i] for i in options.curselection()}
-        text = preview(current['data'],current['choices'],current['optional'],selected,
-                       notes.get('1.0','end-1c') if include.get() else '')
-        current['text'] = text
-        output.configure(state='normal')
-        output.delete('1.0','end')
-        output.insert('1.0',text)
-        output.configure(state='disabled')
-        output.yview_moveto(0)
-        review.tkraise()
-        picker.configure(state='disabled')
-        refresh_button.configure(state='disabled')
-        action.configure(text='Save ZIP…',command=write)
-        change.pack(side='right',padx=8)
 
     def write():
         data = current['data']
@@ -301,11 +296,9 @@ def window(parent=None, samples=BASE/'Samples'):
 
     refresh_button = ttk.Button(top,text='Refresh',command=refresh)
     refresh_button.pack(side='left')
-    action = ttk.Button(bottom)
+    action = ttk.Button(bottom,text='Save ZIP…',command=write)
     action.pack(side='right')
-    change = ttk.Button(bottom,text='Back',command=back)
     picker.bind('<<ComboboxSelected>>',load)
-    back()
     refresh()
     if parent:
         parent.wait_window(win)

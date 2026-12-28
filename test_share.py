@@ -38,25 +38,38 @@ with TemporaryDirectory() as root:
                         pilot=[dict(row,mps=400)]))
     summary = dict(run=run.name,clientSource='TQ',identity=dict(title='Mission title',agent=secret,
                    candidateIds=[100,101,secret]),derived=dict(trackerWaves=[dict(row,added=3)]),
-                   measured=dict(rewards=dict(offerEvidence=[dict(row,raw=secret,iskInReadingOrder=[42,secret],
+                   measured=dict(loot=[dict(row,ship=secret,items=[dict(label=secret,quantity=2)])],
+                                 rewards=dict(offerEvidence=[dict(row,raw=secret,iskInReadingOrder=[42,secret],
                    items=[dict(name=secret,qty=3)])],credits=[dict(row,isk=98765)]),
-                   standings=dict(history=[dict(row,entity=secret,reason=secret,change='+0.1')])),
+                   standings=dict(snapshots=[dict(row,values={secret:'1.0'})],history=[dict(row,entity=secret,reason=secret,change='+0.1')])),
                    hypotheses=[dict(row,nearby=[row])])
     put('summary',summary)
-    data, choices, optional, draft = share.build(run)
-    assert secret in draft and secret in choices.values()
-    text = share.preview(data,choices,optional,[])
-    for forbidden in (secret,'2026-01','91371','98765','Mission title','TQ-001','frame','crop'):
+    full = share.build(run)
+    assert full['privacy']['personalDataFiltered'] is False
+    assert secret in full['missionText']['dialog'] and secret in full['labels'].values()
+    assert full['mission']['title']=='Mission title'
+    assert full['observations']['snapshot-1']['values'][secret]=='1.0'
+    assert full['observations']['credit-1']['isk']==98765
+    assert full['observations']['history-1']['reason']==secret
+    data = share.build(run,True)
+    assert data['privacy']['personalDataFiltered'] is True
+    assert data['privacy']['hiddenNames']==1 and data['privacy']['omittedSnapshots']==1
+    assert data['privacy']['omittedTextFields']==4
+    assert data['timeline']==full['timeline']
+    assert data['observations']['credit-1']['isk']==98765
+    assert data['observations']['history-1']['change']==0.1
+    assert data['observations']['history-1']['reason']=='other'
+    text = share.preview(data)
+    for forbidden in (secret,'2026-01','91371','Mission title','TQ-001','frame','crop'):
         assert forbidden not in text, forbidden
     rows = json.loads(text)['timeline']
     assert all(e['ms']==2500 for e in rows)
     assert rows[0]['amount']==1002 and rows[1]['hp']==10
     assert rows[0]['actor']==rows[1]['counterpart']
     assert {e['kind'] for e in rows} == {'combat','objective','gateActivated','trackerWave',
-                                         'hostileIcon','pilot','offer','possibleTrigger'}
-    reviewed = share.preview(data, choices, optional, ['title','credit-1'], 'Проверено')
-    assert all(s in reviewed for s in ('Mission title','98765','Проверено'))
-    assert secret not in reviewed
+                                         'hostileIcon','pilot','offer','possibleTrigger','wreckLoot'}
+    reviewed = share.preview(full)
+    assert share.preview(share.build(run))==reviewed
     path = Path(root)/'test.zip'
     share.save(path,reviewed)
     try:
@@ -71,7 +84,7 @@ with TemporaryDirectory() as root:
     rejected()
     put('summary',dict(summary,identity=None))
     put('analysis',dict(state='review'))
-    assert share.build(run)[0]['analysis']=='review'
+    assert share.build(run)['analysis']=='review'
 
     with patch.object(share,'window') as dialog, patch.object(record,'tick') as tick, \
             patch.object(record,'out',run,create=True), patch.object(record,'root',create=True) as panel:
@@ -84,4 +97,4 @@ with TemporaryDirectory() as root:
         panel.after_cancel.assert_called_once_with(12)
         dialog.assert_called_once_with(panel,run.parent)
         tick.assert_called_once()
-print('OK: sharing defaults, optional fields, reviewed ZIP, recording isolation and capture resume')
+print('OK: automatic export, privacy filter, reviewed ZIP, recording isolation and capture resume')
